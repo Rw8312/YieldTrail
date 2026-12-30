@@ -49,6 +49,54 @@ test('file reader, pagination and literal rendering of untrusted text',async()=>
   await e.file.onchange();
   assert.equal(e.body.children.length,30);
   e.next.click(); assert.equal(e.body.children.length,1);
+  assert.equal(e.body.children[0].children[3].textContent,'F001');
+  assert.equal(e.source.textContent.includes('test.csv'),false);
+  e.reveal.checked=true; e.reveal.onchange();
   assert.equal(e.body.children[0].children[3].textContent,'<b>text</b>');
+  e.next.click();
   e.prev.click(); assert.equal(e.prev.disabled,true);
+});
+test('custom column order, ambiguous names and one-to-one validation',()=>{
+  const e=setup();
+  e.raw.value='Part,Area,Clock,Verdict,sn,sn\nZ,Left,2026-01-03 10:30,NG,X,Y';
+  e.run.click();
+  assert.equal(e.mapper.hidden,false); assert.equal(e.panel.hidden,true);
+  for(const [i,k] of ['unit','station','time','result'].entries()) e['map-'+k].value=String(i);
+  e['map-failure'].value='0'; e.applyMap.click();
+  assert.match(e.mappingNote.textContent,/重复/);
+  e['map-failure'].value='-1'; e.applyMap.click();
+  assert.equal(e.mapper.hidden,true); assert.equal(e.body.children.length,1);
+  assert.equal(e.body.children[0].children[0].textContent,'U001');
+  assert.equal(e['map-unit'].children.length,0);
+});
+test('sensitive labels are hidden on import, reveal is reversible, and clear discards data',()=>{
+  const e=setup();
+  e.raw.value='sn,station,time,result,failure\nPrivateUnit,PrivateStation,2026-01-03 10:30,NG,PrivateLabel';
+  e.run.click();
+  const shown=()=>JSON.stringify([e.body,e.pareto,e.station,e.raw,e.source]);
+  assert.doesNotMatch(shown(),/Private|2026-01-03/);
+  assert.equal(e.export.hidden,true);
+  e.reveal.checked=true; e.reveal.onchange();
+  assert.match(shown(),/PrivateUnit/);assert.match(shown(),/PrivateLabel/);
+  e.reveal.checked=false; e.reveal.onchange(); assert.doesNotMatch(shown(),/Private/);
+  e.clear.click(); assert.equal(e.panel.hidden,true); assert.equal(e.body.children.length,0);
+});
+test('compare excludes overlapping pairs until explicitly included',()=>{
+  const e=setup(), header='sn,station,time,result\n';
+  e.raw.value=header+'X,L,2026-01-03 10:30,NG\nA,L,2026-01-03 10:30,P';
+  e.run.click(); e.pin.click();
+  assert.equal(e.compareData.hidden,true);
+  e.raw.value=header+'X,L,2026-01-03 10:31,P\nB,L,2026-01-03 10:31,NG';
+  e.run.click(); assert.equal(e.compareData.hidden,false);
+  assert.equal(e.diff.children[1].children[3].textContent,'-100.00 pp');
+  e.overlap.checked=true; e.overlap.onchange();
+  assert.equal(e.diff.children[1].children[3].textContent,'0.00 pp');
+  e.unpin.click(); assert.equal(e.compare.hidden,true);
+});
+test('clear invalidates an unfinished file read',async()=>{
+  const e=setup();
+  e.file.files=[{size:90,arrayBuffer:async()=>new TextEncoder().encode('sn,station,time,result\nX,L,2026-01-03 10:31,P')}];
+  const pending=e.file.onchange();
+  e.clear.click();await pending;
+  assert.equal(e.panel.hidden,true);assert.equal(e.body.children.length,0);
 });

@@ -91,3 +91,38 @@ test('CLI returns 0 for clean, 2 for partial and 1 for invalid input',()=>{
     if(status!==1) assert.ok(JSON.parse(p.stdout).overall);
   }
 });
+test('custom column positions must be unique and in bounds',()=>{
+  const input='x,x,y,z\nQ,K,2026-01-01 00:00,F';
+  const mapping={unit:0,station:1,time:2,result:3};
+  assert.equal(analyze(input,mapping).units[0].unit,'Q');
+  assert.throws(()=>analyze(input,{...mapping,station:0}),/REUSED/);
+  assert.throws(()=>analyze(input,{...mapping,result:4}),/MISSING/);
+  assert.throws(()=>analyze(input,{...mapping,time:1.5}),/MISSING/);
+});
+test('summary, comparison and audit exports contain no source labels or times',()=>{
+  const {summaryCSV,comparisonCSV,compare,auditCSV,snapshot}=require('../src/core.js');
+  const r=analyze(head+row('FAIL','09:00','FakeID','FakeFault','FakeStation').repeat(2)+'bad');
+  const reduced=snapshot(r.units);
+  assert.doesNotMatch(JSON.stringify(reduced),/FakeFault|09:00/);
+  const audit=auditCSV(r);
+  assert.match(audit,/"3","DUPLICATE","2"/); assert.match(audit,/"4","WIDTH",""/);
+  for(const csv of [audit,summaryCSV(r.units),comparisonCSV(compare(reduced,r.units,true))]){
+    assert.doesNotMatch(csv,/Fake|09:00|2026/);
+  }
+});
+test('comparison matches exact station-unit pairs and handles empty cohorts',()=>{
+  const {compare,snapshot}=require('../src/core.js');
+  const a=snapshot(analyze(head+row('P')+row('F','09:00','001','X','B')).units);
+  const b=analyze(head+row('F')+row('P','09:00','002')).units;
+  assert.equal(compare(a,b).overlap,1);
+  assert.equal(compare(a,b).delta.fpy,100);
+  assert.equal(compare(a,b,true).delta.fpy,0);
+  assert.equal(compare(a,a).delta.fpy,null);
+});
+test('CLI aggregate modes exclude file contents and disclose rejected rows',()=>{
+  for(const format of ['--summary','--audit','--compare']) {
+    const p=spawnSync(process.execPath,['cli.js','-',format,...(format==='--compare'?['examples/demo.csv']:[])],
+      {input:head+row('F','09:00','SyntheticID','SyntheticFailure')+'bad',encoding:'utf8'});
+    assert.equal(p.status,2); assert.doesNotMatch(p.stdout+p.stderr,/Synthetic|Optics/);
+  }
+});

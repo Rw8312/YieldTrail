@@ -1,0 +1,62 @@
+'use strict';
+// Smoke-test the shipped HTML, offline, at two viewport widths on a Chrome-equipped runner.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {spawnSync}=require('node:child_process');
+
+function exercise(){
+  const el=id=>document.getElementById(id);
+  const expect=(ok,what)=>{if(!ok) throw new Error(what);};
+  const fits=()=>expect(document.documentElement.scrollWidth<=innerWidth,'viewport overflow');
+  const paste=text=>{el('raw').value=text;el('run').click();};
+  try {
+    expect(el('cards').innerText.includes('73.7%'),'demo');
+    fits();
+    const header='sn,station,time,result,failure\n';
+    paste(header+'SampleAlpha,Desk,2026-05-01 10:00,F,FaultAlpha\nSampleBeta,Desk,2026-05-01 10:01,P,');
+    expect(el('body').innerText.includes('U001')&&!document.body.innerText.includes('SampleAlpha'),'mask');
+    el('station').selectedIndex=1;
+    el('station').dispatchEvent(new Event('change'));
+    el('reveal').click();
+    expect(el('station').value==='Desk'&&el('body').innerText.includes('SampleAlpha'),'reveal');
+    el('reveal').click();
+    expect(el('station').value==='S001'&&!document.body.innerText.includes('FaultAlpha'),'remask');
+    el('pin').click();
+    paste(header+'SampleBeta,Desk,2026-05-02 10:01,P,\nSampleGamma,Desk,2026-05-02 10:02,P,');
+    expect(el('diff').innerText.includes('+100.00 pp'),'independent comparison');
+    el('overlap').click();
+    expect(el('diff').innerText.includes('+50.00 pp'),'overlap');
+    fits();
+    el('unpin').click();
+    paste('a,b,c,d\nSampleDelta,Cell,2026-05-01 14:20,P');
+    expect(!el('mapper').hidden,'mapping');
+    ['unit','station','time','result'].forEach((k,i)=>{el('map-'+k).value=String(i);});
+    el('applyMap').click();
+    expect(el('cards').innerText.includes('100.0%') && el('mapper').hidden,'mapped');
+    el('clear').click();
+    expect(el('panel').hidden&&!el('raw').value&&!el('body').children.length,'clear');
+    document.body.textContent='YT_BROWSER_OK';
+  } catch(err) { document.body.textContent='YT_BROWSER_FAILED '+err.message; }
+}
+
+const chrome=process.env.YIELDTRAIL_CHROME || 'google-chrome';
+const found=spawnSync(chrome,['--version']).status===0;
+for(const width of [390,1280]) test('Chrome offline interaction at '+width+'px',
+  {skip:!found&&!process.env.GITHUB_ACTIONS?'Install Chrome or set YIELDTRAIL_CHROME':false},()=>{
+    assert.ok(found,'Chrome required on GitHub Actions');
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'yieldtrail-'));
+    try{
+      const target=path.join(dir,'smoke.html');
+      const html=fs.readFileSync('YieldTrail.html','utf8');
+      fs.writeFileSync(target,html.replace('</body>',()=>'<script>('+exercise.toString()+')()</script></body>'));
+      const result=spawnSync(chrome,['--headless','--disable-gpu','--no-first-run','--disable-background-networking',
+        '--user-data-dir='+path.join(dir,'profile'),'--window-size='+width+',900','--dump-dom',pathToFileURL(target).href],
+        {timeout:30000,encoding:'utf8'});
+      assert.equal(result.status,0,result.stderr.slice(-800));
+      assert.ok(result.stdout.includes('<body>YT_BROWSER_OK</body>'),result.stdout.slice(-350));
+    }finally{ fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}); }
+  });
