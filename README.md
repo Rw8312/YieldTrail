@@ -1,10 +1,25 @@
 # YieldTrail
 
+**v0.2.0** · [中文使用方法](#中文说明) · MIT
+
 **Offline first-pass yield and retest analysis for manufacturing test logs.**
 
 Download [YieldTrail.html](YieldTrail.html) and open it locally. No installation, server, external scripts or runtime packages. The interface is in Simplified Chinese. A Node.js CLI emits JSON summaries or CSV traces.
 
 [中文说明](#中文说明) · [Synthetic sample](examples/demo.csv) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+
+## Compare batches without sharing identifiers
+
+1. Open the standalone file and import batch A. For unusual headers, choose the matching column for each field. Duplicate headers are distinguished by position.
+2. Pin the whole batch as A and load B. Select a station to filter both sides. The four summary cards always show the current batch, before comparison exclusions.
+3. Review overlap. The comparison excludes a station and unit pair from **both** batches if the same pair occurs in each. Enable the overlap switch for repeat measurements. Each side has its own denominator. Rates with no eligible groups show a dash. Changes are in percentage points.
+4. Use the aggregate or comparison CSV for a numerical review. Check for small groups and confidential metrics before sharing.
+
+## Privacy boundaries
+
+The standalone app uses no external scripts, telemetry, client storage or uploads. Imported IDs, station names, failure labels and times are masked on the dashboard. Codes such as U001 are assigned per import and can change between files. Matching uses the original keys in memory. The optional mapping view displays original headers, and the paste box displays the input while editing. The built-in synthetic example starts unmasked.
+
+The clear button drops page references to data and clears displayed entries. It cannot erase the system clipboard, browser history, existing files or screenshots. Do not rely on display masking for anonymization. Use only authorized local data and synthetic examples for contributions. The dashboard asks for confirmation before saving raw traces.
 
 ## Why look beyond final yield?
 
@@ -49,6 +64,9 @@ Use Node.js 22 or 24. Run commands in the repository root.
 
 ~~~sh
 node cli.js examples/demo.csv
+node cli.js examples/demo.csv --summary > summary.csv
+node cli.js examples/demo.csv --audit > audit.csv
+node cli.js batch-a.csv --compare batch-b.csv > comparison.csv
 node cli.js examples/demo.csv --csv > details.csv
 node --test
 node build.js
@@ -56,21 +74,24 @@ node build.js
 
 Use a dash for stdin. Exit codes are 0 for clean data, 1 for a fatal error and 2 for a partial report with rejected rows or groups. The JSON output includes file-wide diagnostics and per-station counts. Rates are fractions or null for an empty denominator. CSV export includes identifiers, first and last events and the sequence of outcomes.
 
-Edit src/core.js for parsing and metrics, src/ui.js for interactions and src/shell.html for layout. Build regenerates the single HTML file from source and the synthetic CSV. No package install is needed.
+Edit src/core.js for parsing and metrics, src/ui.js for interactions and src/shell.html for layout. Build regenerates the single HTML file from source and the synthetic CSV. No package install is needed. Browser smoke tests run when google-chrome is available, or set YIELDTRAIL_CHROME to a Chrome executable. They are required on GitHub Actions.
 
 ## 中文说明
 
 1. 下载并打开 YieldTrail.html，先看虚构样例。切换到 Audio，首测和末测都是 7 台通过，但有 1 台恢复、1 台由通过转为失败。
 2. 点击「导入 CSV / TSV」，或展开「从 Excel 粘贴数据」，连同表头复制。推荐列名为机器号、工站、测试时间、结果、失败项。前四列必填。时间示例为 2026-04-01 08:03:00。结果支持通过、失败、合格、不合格及上表英文值。
-3. 核对异常行，修正后重新导入。选择单个工站查看良率。在测试轨迹中筛选复测恢复、末测失败或通过转失败，导出当前筛选范围内所有页的明细。
-4. 全站数字以机器号和工站的组合为分母。跨批次、返修、多版本数据请先拆分。多行测试子项需要先聚合成每次测试一行。
+3. 列名无法识别时，按位置匹配机器号、工站、测试时间、结果。失败项可以忽略。若导出格式特殊，可在导入前勾选手动匹配。
+4. 先看异常行号，再检查首测与末测。异常清单仅包含行号、关联行号和原因代号。导出汇总只统计所选工站。轨迹搜索只影响明细。
+5. 选择「将本批设为基准 A」，再导入 B。比较表默认从两批同时剔除重复出现的机器和工站组合。勾选「两侧都计入重叠组」可以比较复测群体。差值为 B 减 A，单位是百分点。对比上方的四个指标始终属于当前批次。
+6. 导入后默认使用代号，时间隐藏。需要核对时再打开「显示原始标识和时间」。导出原始明细前会再次确认。操作完成点「清空数据」，并自行处理系统剪贴板和下载文件。
+7. 全站数字以机器号和工站的组合为分母。跨批次、返修、多版本数据请先拆分。多行测试子项需要先聚合成每次测试一行。
 
-页面文件导入上限为 12 MiB。原始数据只保留在页面内存中。明细导出保留机器号，公式样式的文本会加单引号。电子表格仍可能自动改变长数字和前导零，导入时请将标识列设为文本。请勿将真实生产数据上传到公开仓库或问题区。
+页面文件导入上限为 12 MiB。原始数据只保留在页面内存中。明细导出保留机器号，公式样式的文本会加单引号。导出汇总和批次对比不含原始标识，分享统计结果前仍请确认内容符合要求。电子表格仍可能自动改变长数字和前导零，导入时请将标识列设为文本。请勿将真实生产数据上传到公开仓库或问题区。
 
-## Roadmap
+## Possible next contributions
 
-1. Add a column mapping preview for nonstandard exports, with an explicit conflict check.
-2. Compare two revisions using separate denominators and flag units crossing the cutover.
-3. Export an audit file listing rejected row numbers and reasons without identifiers.
+- Add confidence intervals for first-pass yield with a clear explanation of sample size.
+- Add more synthetic examples for multilingual spreadsheet exports.
+- Improve keyboard navigation for long traces.
 
-Maintained as a small, dependency-free project. Proposed features are tracked separately from shipped behavior.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for test and release guidance.
