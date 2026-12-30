@@ -51,6 +51,7 @@ function discardMapping(){
   for(const field of Object.keys(fields)) $('map-'+field).replaceChildren();
 }
 function dropCurrent(){
+  buckets=[]; resetFocus(); $('trendRows').replaceChildren(); $('trendMsg').textContent=''; $('binRange').textContent='';
   report=null; scope=[]; filtered=[]; comparison=null; stations=[]; aliases={};
   $('panel').hidden=true; $('query').value=''; $('reveal').checked=false;
   $('unsafe').hidden=true; $('export').hidden=true; $('warn').textContent='';
@@ -163,7 +164,7 @@ function render() {
   $('privacy').textContent=raw?'当前显示原值 · 仅供本地核对':'已隐藏标识和时间 · 仅本地处理';
   $('export').hidden=!raw; $('unsafe').hidden=!raw;
   $('query').placeholder=raw?'搜索机器号或失败项':'搜索代号，如 U001';
-  drawComparison();
+  drawComparison(); drawTrends();
   const s=YieldTrail.summarize(scope), total=s.total;
   const cards=[
     [$('station').value?'投入机器':'机器 × 工站',total,s.attempts+' 次有效测试'],
@@ -188,7 +189,7 @@ function render() {
 }
 function search() {
   const q=$('query').value.trim().toLowerCase();
-  filtered=scope.filter(({unit,path,first,last})=>{
+  filtered=(focusGroup||scope).filter(({unit,path,first,last})=>{
     const pass=first.result==='PASS', final=last.result==='PASS';
     return [true,path.length>1,!pass&&final,!final,pass&&!final][$('filter').selectedIndex] &&
       (!q || display('unit',unit).toLowerCase().includes(q) || path.some(e=>display('failure',e.failure).toLowerCase().includes(q)));
@@ -268,4 +269,94 @@ $('file').onchange=async()=>{
     if(id===version) load(text,'本地文件');
   } catch {if(id===version) problem('读取失败。请另存为 UTF-8 CSV，或直接从 Excel 粘贴。');}
 };
+// Deterministic fixtures for the walkthrough and report examples.
+function weekDemo() {
+  const rows=['sn,station,time,result,failure'];
+  [47,48,46,34,39,47,49].forEach((passes,i)=>{
+    const day='2030-06-0'+(i+1);
+    for(let n=0;n<50;n++) {
+      const prefix=['Sample-'+i+'-'+n,'Demo',day].join(',');
+      const fail=n>=passes;
+      rows.push(prefix+' 08:'+String(n).padStart(2,'0')+(fail?',FAIL,'+(n%3?'Blue':'Amber'):',PASS,'));
+      if(fail && n%2===0) rows.push(prefix+' 09:'+String(n).padStart(2,'0')+',PASS,');
+    }
+  });
+  return rows.join('\n');
+}
+const flags={small:'样本少',alert:'需排查',watch:'待观察',met:'达到目标'};
+let buckets=[], focusGroup=null;
+function trendOptions(){
+  const target=Number($('goal').value), min=Number($('minimum').value);
+  if($('goal').value==='' || $('minimum').value==='' || !Number.isFinite(target) ||
+    target<0 || target>100 || min<1 || !Number.isSafeInteger(min)) return null;
+  return {period:$('period').value||'day',target:target/100,min};
+}
+function resetFocus(){
+  focusGroup=null;
+  $('clearFocus').hidden=true;
+  $('traceTitle').textContent='测试轨迹';
+}
+function drawTrends(){
+  resetFocus();
+  const opts=trendOptions();
+  buckets=opts?YieldTrail.trends(scope,opts):[];
+  $('trendCSV').disabled=!buckets.length;
+  $('trendRows').replaceChildren();
+  $('moreBins').hidden=buckets.length<=30;
+  binStart=Math.max(0,Math.floor((buckets.length-1)/30)*30);
+  $('trendMsg').textContent=!opts?'目标须为 0 到 100，最少组数须为正整数。':
+    !buckets.length?'暂无有效记录':
+    buckets.length+' 个有数据的时段 · '+buckets.filter(b=>b.flag==='alert').length+' 个需排查 · '+
+    buckets.filter(b=>b.flag==='small').length+' 个样本不足';
+  if(opts) drawBins(opts);
+}
+function drawBins(opts){
+  const box=$('trendRows');
+  box.replaceChildren();
+  // Bound the rendered list even when timestamps span years.
+  const start=binStart;
+  const end=Math.min(start+30,buckets.length);
+  $('binRange').textContent=buckets.length?(start+1)+'–'+end+' / '+buckets.length:'';
+  $('binBack').disabled=start===0;
+  $('binNext').disabled=end>=buckets.length;
+  for(const b of buckets.slice(start,end)){
+    const line=make('button',null,'bin '+b.flag);
+    const label=$('reveal').checked?b.key.replace('T',' ')+(opts.period==='hour'?':00':''):'#'+b.index;
+    const rail=make('span',null,'interval');
+    for(const [cls,x,w] of [['band',b.low,b.high-b.low],['guide',opts.target],['dot',b.fpy]]){
+      const part=make('i',null,cls);
+      part.style.left=x*100+'%';
+      if(w!=null) part.style.width=w*100+'%';
+      rail.append(part);
+    }
+    line.append(make('b',label,'periodLabel'),rail,make('b',pct(b.fpy),'estimate'),
+      make('span',b.firstPass+' / '+b.total,'ratio'),make('span',pct(b.low)+' – '+pct(b.high),'limits'),
+      make('span',flags[b.flag],'state'));
+    line.onclick=()=>{
+      focusGroup=b.group;
+      $('traceTitle').textContent='测试轨迹 · '+label;
+      $('clearFocus').hidden=false;
+      $('query').value=''; $('filter').selectedIndex=0; search();
+      $('traceTitle').focus();
+    };
+    box.append(line);
+  }
+}
+let binStart=0;
+function moveBins(step){
+  binStart=Math.max(0,Math.min(Math.floor((buckets.length-1)/30)*30,binStart+step));
+  drawBins(trendOptions());
+}
+$('binBack').onclick=()=>moveBins(-30);
+$('binNext').onclick=()=>moveBins(30);
+$('clearFocus').onclick=()=>{resetFocus();search();};
+$('period').onchange=()=>{drawTrends();search();};
+for(const k of ['goal','minimum']) $(k).oninput=()=>{drawTrends();search();};
+$('trendCSV').onclick=()=>{if(buckets.length) save(YieldTrail.trendCSV(scope,trendOptions()),'trend');};
+$('week').onclick=()=>{
+  if((baseline||pending) && !confirm('载入示例会清除当前数据和基准。继续吗？')) return;
+  $('clear').click();
+  load(weekDemo(),'七日示例 · 虚构样例',true);
+};
+$('minimum').value='30'; $('goal').value='90';
 $('demo').click();

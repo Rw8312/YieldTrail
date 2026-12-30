@@ -1,12 +1,20 @@
 # YieldTrail
 
-**v0.2.0** · [中文使用方法](#中文说明) · MIT
+**v0.3.0** · [中文使用方法](#中文说明) · MIT
 
 **Offline first-pass yield and retest analysis for manufacturing test logs.**
 
 Download [YieldTrail.html](YieldTrail.html) and open it locally. No installation, server, external scripts or runtime packages. The interface is in Simplified Chinese. A Node.js CLI emits JSON summaries or CSV traces.
 
 [中文说明](#中文说明) · [Synthetic sample](examples/demo.csv) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+
+## Find a change in one minute
+
+[Download the offline dashboard](https://github.com/wolsoug-ai/YieldTrail/releases/latest/download/YieldTrail.html) and open it in a browser. Choose **七日示例** for 350 synthetic station-unit pairs. Day 4 drops to 34 first passes out of 50. Click the row to see the attempts, then use **取消时段筛选** to restore the full list. The cards keep their original scope.
+
+**v0.3.0** adds hourly and daily cohorts, assigned by the first valid attempt in the source time zone. Later retries stay with that cohort. Empty periods are omitted. Exported trends use sequential indices, without timestamps or labels. The dashboard starts on the latest page of up to 30 observed periods.
+
+Each point has a two-sided 95% Wilson interval for first-pass yield. Illustrative defaults are 90% and at least 30 pairs. Below the minimum, the status is small. An upper bound strictly below the target triggers an alert. A lower point estimate alone gives watch. Other periods meet the point target. The model assumes independent trials with a common pass probability within each period. Repeated screening, correlated samples and changing station mix limit interpretation. Check the underlying records before drawing conclusions.
 
 ## Compare batches without sharing identifiers
 
@@ -64,6 +72,8 @@ Use Node.js 22 or 24. Run commands in the repository root.
 
 ~~~sh
 node cli.js examples/demo.csv
+node cli.js examples/demo.csv --trend > daily.csv
+node cli.js examples/demo.csv --hourly > hourly.csv
 node cli.js examples/demo.csv --summary > summary.csv
 node cli.js examples/demo.csv --audit > audit.csv
 node cli.js batch-a.csv --compare batch-b.csv > comparison.csv
@@ -78,6 +88,8 @@ Edit src/core.js for parsing and metrics, src/ui.js for interactions and src/she
 
 ## 中文说明
 
+点击「七日示例」，查看第 4 天的 34 / 50 和后续恢复。按首测时间分组，跨日复测仍归入首测日。目标值和最少组数可修改。趋势导出仅含时段序号和统计量。调整工站、时间粒度或阈值会取消时段筛选。
+
 1. 下载并打开 YieldTrail.html，先看虚构样例。切换到 Audio，首测和末测都是 7 台通过，但有 1 台恢复、1 台由通过转为失败。
 2. 点击「导入 CSV / TSV」，或展开「从 Excel 粘贴数据」，连同表头复制。推荐列名为机器号、工站、测试时间、结果、失败项。前四列必填。时间示例为 2026-04-01 08:03:00。结果支持通过、失败、合格、不合格及上表英文值。
 3. 列名无法识别时，按位置匹配机器号、工站、测试时间、结果。失败项可以忽略。若导出格式特殊，可在导入前勾选手动匹配。
@@ -90,7 +102,7 @@ Edit src/core.js for parsing and metrics, src/ui.js for interactions and src/she
 
 ## Possible next contributions
 
-- Add confidence intervals for first-pass yield with a clear explanation of sample size.
+- Add a printable summary that never includes trace identifiers.
 - Add more synthetic examples for multilingual spreadsheet exports.
 - Improve keyboard navigation for long traces.
 

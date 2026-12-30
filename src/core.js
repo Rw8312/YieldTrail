@@ -183,6 +183,38 @@ const YieldTrail = (() => {
       [station,unit,path.length,first.time,first.result,first.failure,last.time,last.result,last.failure,
         path.map(e=>e.result).join(' > ')])]);
   }
-  return {inspect,analyze,summarize,toCSV,timeKey,compare,snapshot,summaryCSV,comparisonCSV,auditCSV};
+  // Two-sided 95% Wilson score interval for a binomial proportion.
+  function wilson(k,n) {
+    if(!Number.isSafeInteger(n)||!Number.isSafeInteger(k)||k<0||k>n) throw RangeError('COUNT');
+    if(!n) return null;
+    const z=1.959963984540054, p=k/n, z2=z*z;
+    const center=(k+z2/2)/(n+z2);
+    const radius=z*Math.sqrt(k*(1-p)+z2/4)/(n+z2);
+    return [k===0?0:center-radius,k===n?1:center+radius];
+  }
+
+  // A retest after midnight stays with the original first attempt.
+  function trends(units,{period='day',target=0.90,min=30}={}) {
+    if(!['day','hour'].includes(period)||!Number.isFinite(target)||target<0||target>1||
+      !Number.isSafeInteger(min)||min<1) throw RangeError('SETTINGS');
+    const bins=new Map();
+    for(const u of units){
+      const key=new Date(u.first.at).toISOString().slice(0,period==='day'?10:13);
+      if(!bins.has(key)) bins.set(key,[]);
+      bins.get(key).push(u);
+    }
+    return Array.from(bins.keys()).sort().map((key,i)=>{
+      const group=bins.get(key), c=counters(group);
+      const [low,high]=wilson(c.firstPass,c.total);
+      const flag=c.total<min?'small':high<target?'alert':c.fpy<target?'watch':'met';
+      return {index:i+1,key,group,...c,low,high,flag};
+    });
+  }
+  function trendCSV(units,options={}) {
+    const {period='day',target=0.90,min=30}=options;
+    return table([['period','index','total','first_pass','fpy','low95','high95','final_yield','retest_rate','target','minimum','status'],
+      ...trends(units,options).map(b=>[period,b.index,b.total,b.firstPass,b.fpy,b.low,b.high,b.finalYield,b.retestRate,target,min,b.flag])]);
+  }
+  return {wilson,trends,trendCSV,inspect,analyze,summarize,toCSV,timeKey,compare,snapshot,summaryCSV,comparisonCSV,auditCSV};
 })();
 if(typeof module!=='undefined') module.exports=YieldTrail;

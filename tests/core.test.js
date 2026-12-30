@@ -126,3 +126,41 @@ test('CLI aggregate modes exclude file contents and disclose rejected rows',()=>
     assert.equal(p.status,2); assert.doesNotMatch(p.stdout+p.stderr,/Synthetic|Optics/);
   }
 });
+
+const {wilson,trends,trendCSV}=require('../src/core.js');
+test('Wilson bounds include endpoints and handle empty or invalid inputs',()=>{
+  assert.deepEqual(wilson(0,0),null);
+  assert.equal(wilson(0,1)[0],0);
+  assert.equal(wilson(1,1)[1],1);
+  assert.throws(()=>wilson(2,1),/COUNT/);
+  const [l,h]=wilson(5,10);
+  assert.ok(Math.abs(l-0.23659309)<1e-7 && Math.abs(h-0.76340691)<1e-7);
+});
+test('first attempt determines day and hour even with out-of-order overnight retries',()=>{
+  const units=analyze(head+'A,B,2030-01-01 00:01,P,\nA,B,2029/12/31 23:59,F,Red\nC,B,2030-01-01 00:01,P,\nD,B,2030-01-01 01:00,P,').units;
+  const days=trends(units.reverse());
+  assert.deepEqual(days.map(d=>[d.key,d.total,d.recovered]),[['2029-12-31',1,1],['2030-01-01',2,0]]);
+  assert.equal(trends(units,{period:'hour'}).length,3);
+  assert.equal(days[0].fpy,0);
+  assert.equal(days[0].finalYield,1);
+});
+test('minimum sample size takes precedence over an alert and uses exact bounds',()=>{
+  const units=analyze(head+row()).units;
+  assert.equal(trends(units)[0].flag,'small');
+  const high=wilson(0,1)[1];
+  assert.equal(trends(units,{min:1,target:high})[0].flag,'watch');
+  assert.equal(trends(units,{min:1,target:high+1e-8})[0].flag,'alert');
+  assert.equal(trends(units,{min:1,target:0})[0].flag,'met');
+  for(const bad of [{target:NaN},{target:2},{period:'year'},{min:0},{min:1.5}]) assert.throws(()=>trends([],bad),/SETTINGS/);
+});
+test('trend exports contain no source literals or wall-clock times',()=>{
+  const src=head+row('FAIL','09:00','PrivateID','PrivateCode','PrivateName');
+  const csv=trendCSV(analyze(src).units);
+  assert.doesNotMatch(csv,/Private|2026-01|09:00/);
+  assert.match(csv,/"day","1","1","0"/);
+  for(const arg of ['--trend','--hourly']) {
+    const result=spawnSync(process.execPath,['cli.js','-',arg],{input:src,encoding:'utf8'});
+    assert.equal(result.status,0);
+    assert.doesNotMatch(result.stdout,/Private|2026-01|09:00/);
+  }
+});

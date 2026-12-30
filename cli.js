@@ -5,9 +5,9 @@ const yt=require('./src/core.js');
 const [input,format,other,extra]=process.argv.slice(2);
 const readFile=name=>yt.analyze(fs.readFileSync(name==='-'?0:name,'utf8'));
 const compare=format==='--compare';
-if(!input || ![undefined,'--csv','--summary','--audit','--compare'].includes(format) ||
+if(!input || ![undefined,'--csv','--summary','--audit','--compare','--trend','--hourly'].includes(format) ||
     extra || compare!==Boolean(other) || (compare && input==='-' && other==='-')) {
-  console.error('Usage: node cli.js <file.csv|-> [--csv | --summary | --audit | --compare other.csv]');
+  console.error('Usage: node cli.js <file.csv|-> [--csv | --summary | --audit | --trend | --hourly | --compare other.csv]');
   process.exitCode=1;
 } else {
   try {
@@ -17,6 +17,7 @@ if(!input || ![undefined,'--csv','--summary','--audit','--compare'].includes(for
     if(compare) process.stdout.write(yt.comparisonCSV(yt.compare(units,second.units)));
     else if(format==='--summary') process.stdout.write(yt.summaryCSV(units));
     else if(format==='--audit') process.stdout.write(yt.auditCSV(report));
+    else if(format==='--trend'||format==='--hourly') process.stdout.write(yt.trendCSV(units,{period:format==='--hourly'?'hour':'day'}));
     else if(format==='--csv') process.stdout.write(yt.toCSV(units));
     else {
       const stations=new Map();
