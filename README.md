@@ -6,6 +6,8 @@
 
 ![First-pass yield drops to 68% on day four in a synthetic seven-day example. Final yield after retests is 93.7% for the week.](preview.svg)
 
+[**Night shift case study · 夜班交接案例**](NIGHT-SHIFT.md) — Both shifts cleared 99% final yield. Why did extra attempts rise from 24 to 50? Reconcile duplicate exports, cross-midnight retries, four shared references and a fixture-level concentration using [reproducible synthetic data](night-shift.js).
+
 **Explore the numbers on GitHub.** Open the [sample report](example-report.md) and compare days 3 and 4. Both days have 50 pairs. First passes fell from 46 to 34, a 24 percentage point drop. Days 4 and 5 warrant review at the demonstration threshold. The data cannot tell us why.
 
 **v0.4.0** · Browser interface in Simplified Chinese · Reports in English and Chinese · Node.js CLI · Zero runtime packages
