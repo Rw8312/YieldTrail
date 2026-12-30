@@ -16,9 +16,9 @@ const YieldTrail = (() => {
   ]);
 
   // Detect delimiters outside quoted headers. Preserve newlines in quoted cells.
-  function read(text) {
+  function read(text, limit=Infinity) {
     text = text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
-    const header = text.split('\n').find(line=>line.trim()) || '';
+    const header = text.match(/^[^\S\n]*\S[^\n]*/m)?.[0] || '';
     const plain = header.replace(/"(?:[^"]|"")*"/g,'');
     const sep = ['\t',',',';'].sort((a,b)=>plain.split(b).length-plain.split(a).length)[0];
     const rows = [];
@@ -33,6 +33,7 @@ const YieldTrail = (() => {
         row.push(cell.trim()); cell=''; closed=false;
         if(ch==='\n') {
           if(row.some(Boolean)) rows.push({line:start, cells:row});
+          if(rows.length>=limit) break;
           row=[]; start=++line;
         }
       } else if(ch==='"' && cell==='' && !closed) quoted=true;
@@ -53,19 +54,39 @@ const YieldTrail = (() => {
     return Date.UTC(y,month-1,day,h,min,sec,+(m[8]||'').padEnd(3,'0'));
   }
 
-  function analyze(text) {
-    const [head,...rows]=read(text);
-    if(!head) throw Error('EMPTY');
-    const keys=head.cells.map(normalize), index={};
+  function guess(headers) {
+    const keys=headers.map(normalize), columns={}, errors=[];
     for(const [name,aliases] of Object.entries(names)) {
       const matches=keys.map((key,i)=>aliases.includes(key)?i:-1).filter(i=>i>=0);
-      if(matches.length>1) throw Error('AMBIGUOUS '+name);
-      if(!matches.length && name!=='failure') throw Error('MISSING '+name);
-      index[name]=matches[0];
+      if(matches.length>1) errors.push('AMBIGUOUS '+name);
+      if(!matches.length && name!=='failure') errors.push('MISSING '+name);
+      columns[name]=matches.length===1?matches[0]:-1;
     }
-    if(!rows.length) throw Error('EMPTY');
+    return {columns,errors};
+  }
+
+  function inspect(text) {
+    const [head,...rows]=read(text,2);
+    if(!head||!rows.length) throw Error('EMPTY');
+    return {headers:head.cells, ...guess(head.cells)};
+  }
+
+  // Column positions are zero-based so duplicate header labels can be resolved.
+  function analyze(text, mapping) {
+    const [head,...rows]=read(text);
+    if(!head||!rows.length) throw Error('EMPTY');
+    const keys=head.cells, {columns,errors}=guess(keys);
+    if(!mapping && errors.length) throw Error(errors[0]);
+    const index={}, used=new Set();
+    for(const name of Object.keys(names)) {
+      const i=mapping ? (mapping[name]??-1) : columns[name];
+      if(i===-1 && name==='failure') { index[name]=i; continue; }
+      if(!Number.isInteger(i)||i<0||i>=keys.length) throw Error('MISSING '+name);
+      if(used.has(i)) throw Error('REUSED '+name);
+      used.add(i); index[name]=i;
+    }
     const groups=new Map(), warnings=[];
-    let duplicates=0;
+    const duplicateLines=[];
     for(const {cells,line} of rows) {
       const col=k=>cells[index[k]]||'';
       const unit=col('unit'), station=col('station'), time=col('time');
@@ -77,7 +98,7 @@ const YieldTrail = (() => {
       const g=groups.get(id), old=g.events.get(at);
       const failure=result==='FAIL'?col('failure'):'';
       if(old) {
-        if(old.result===result && old.failure===failure) duplicates++;
+        if(old.result===result && old.failure===failure) duplicateLines.push({line,code:'DUPLICATE',other:old.line});
         else {
           g.conflict=true;
           warnings.push({line,code:'CONFLICT',other:old.line});
@@ -92,7 +113,7 @@ const YieldTrail = (() => {
       units.push({unit:g.unit,station:g.station,first:path[0],last:path.at(-1),path});
     }
     units.sort((a,b)=>a.first.at-b.first.at || a.first.line-b.first.line);
-    return {rows:rows.length,units,warnings,duplicates,excluded};
+    return {rows:rows.length,units,warnings,duplicates:duplicateLines.length,duplicateLines,excluded};
   }
 
   function summarize(units) {
@@ -111,17 +132,57 @@ const YieldTrail = (() => {
       retestRate:rate(counts.retested),pareto:[...faults].sort((a,b)=>b[1]-a[1])};
   }
 
-  function toCSV(units) {
+  // Keep only matching keys, endpoint outcomes and counts for a comparison.
+  function snapshot(units) {
+    return units.map(({unit,station,first,last,path})=>({
+      unit,station,first:{result:first.result},last:{result:last.result},path:{length:path.length}
+    }));
+  }
+  function counters(units) {
+    const {pareto,...counts}=summarize(units);
+    return counts;
+  }
+  function compare(a,b,includeOverlap=false) {
+    const key=u=>JSON.stringify([u.station,u.unit]);
+    const left=new Set(a.map(key));
+    const shared=new Set(b.map(key).filter(k=>left.has(k)));
+    const keep=u=>includeOverlap||!shared.has(key(u));
+    const before=counters(a.filter(keep)), after=counters(b.filter(keep));
+    const delta={};
+    for(const metric of ['fpy','finalYield','retestRate']) {
+      delta[metric]=before.total&&after.total ? (after[metric]-before[metric])*100 : null;
+    }
+    return {before,after,overlap:shared.size,includeOverlap,delta};
+  }
+
+  function table(rows) {
     function cell(x) {
       let s=String(x);
       if(/^[\s\u0000-\u001f]*[=+@\-＝＋＠－]/u.test(s)) s="'"+s;
       return '"'+s.replace(/"/g,'""')+'"';
     }
-    const head=['station','unit','attempts','first_time','first_result','first_failure','last_time','last_result','last_failure','sequence'];
-    return '\uFEFF'+[head,...units.map(({station,unit,path,first,last})=>
-      [station,unit,path.length,first.time,first.result,first.failure,last.time,last.result,last.failure,
-        path.map(e=>e.result).join(' > ')])].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+    return '\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
   }
-  return {analyze,summarize,toCSV,timeKey};
+  function auditCSV(report) {
+    const rows=[...report.warnings,...report.duplicateLines].sort((a,b)=>a.line-b.line);
+    return table([['line','reason','related_line'],...rows.map(r=>[r.line,r.code,r.other??''])]);
+  }
+  function summaryCSV(units) {
+    const c=counters(units);
+    return table([Object.keys(c), Object.values(c).map(v=>v??'')]);
+  }
+  function comparisonCSV(result) {
+    const {before,after,overlap,includeOverlap,delta}=result;
+    return table([['metric','A','B','delta_pp','overlap','included_overlap'],
+      ...Object.keys(before).map(k=>[k,before[k]??'',after[k]??'',
+        delta[k]==null?'':delta[k].toFixed(3),overlap,Number(includeOverlap)])]);
+  }
+  function toCSV(units) {
+    const head=['station','unit','attempts','first_time','first_result','first_failure','last_time','last_result','last_failure','sequence'];
+    return table([head,...units.map(({station,unit,path,first,last})=>
+      [station,unit,path.length,first.time,first.result,first.failure,last.time,last.result,last.failure,
+        path.map(e=>e.result).join(' > ')])]);
+  }
+  return {inspect,analyze,summarize,toCSV,timeKey,compare,snapshot,summaryCSV,comparisonCSV,auditCSV};
 })();
 if(typeof module!=='undefined') module.exports=YieldTrail;
