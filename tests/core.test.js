@@ -1,0 +1,93 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {spawnSync}=require('node:child_process');
+const {analyze,summarize,toCSV,timeKey}=require('../src/core.js');
+const head='sn,station,time,result,failure\n';
+const row=(result='FAIL',t='09:00',unit='001',code='X',station='A')=>
+  [unit,station,'2026-01-01 '+t,result,code].join(',')+'\n';
+const example=fs.readFileSync('examples/demo.csv','utf8');
+test('demo totals are station-unit pairs',()=>{
+  const r=analyze(example), s=summarize(r.units);
+  assert.deepEqual([r.rows,s.total,s.firstPass,s.finalPass,s.recovered,s.regressed,s.retested],[24,19,14,16,3,1,5]);
+  assert.equal(s.fpy,14/19);
+  assert.equal(s.finalYield,16/19);
+  assert.equal(s.retestRate,5/19);
+  assert.equal(summarize(r.units.filter(u=>u.station==='Optics')).fpy,0.7);
+});
+test('order is chronological, not row order',()=>{
+  const r=analyze(head+row('PASS','10:00')+row('FAIL','8:00')+row('FAIL','9:00'));
+  assert.equal(r.units[0].first.time,'2026-01-01 8:00');
+  assert.deepEqual(summarize(r.units).pareto,[['X',1]]);
+  assert.equal(summarize(r.units).recovered,1);
+});
+test('same unit at multiple stations',()=>{
+  assert.equal(analyze(head+row()+row('PASS','09:00','001','','B')).units.length,2);
+});
+test('identifiers remain strings',()=>{
+  const u=analyze(head+row()+row('PASS','09:00','1')).units;
+  assert.deepEqual(u.map(g=>g.unit),['001','1']);
+});
+test('equivalent outcomes and timestamp formats deduplicate',()=>{
+  const r=analyze(head+row()+row('NG','09:00:00.000'));
+  assert.equal(r.duplicates,1); assert.equal(summarize(r.units).retested,0);
+});
+test('contradictions exclude entire history only in affected group',()=>{
+  const r=analyze(head+row()+row('PASS')+row('PASS','10:00')+row('PASS','09:00','002'));
+  assert.equal(r.excluded,1); assert.equal(r.units.length,1);
+  assert.deepEqual(r.warnings,[{line:3,code:'CONFLICT',other:2}]);
+});
+test('same-time different failure names conflict',()=>{
+  assert.equal(analyze(head+row()+row('FAIL','09:00','001','Z')).excluded,1);
+});
+test('Chinese spreadsheet paste and UTF-8 BOM',()=>{
+  const r=analyze('\uFEFF站别\t机器号\t结果\t测试时间\r\n麦克风\t006\t通过\t2024/2/29 1:00\r\n');
+  assert.equal(summarize(r.units).fpy,1);
+});
+test('multiline quotes, doubled quotes, separators, physical line numbers',()=>{
+  const r=analyze(head+row('FAIL','09:00','001','"a,b\n""x"""')+'bad');
+  assert.equal(r.units[0].first.failure,'a,b\n"x"');
+  assert.equal(r.warnings[0].line,4);
+  assert.match(toCSV(r.units),/"a,b\n""x"""/);
+});
+test('semicolon and case insensitive aliases',()=>{
+  const r=analyze('Serial Number;TEST_STATION;timestamp;Status\n01;X;2026-01-02T10:03:01.2;ok');
+  assert.equal(r.units[0].first.result,'PASS');
+});
+test('invalid dates and time zones are not silently normalized',()=>{
+  for(const t of ['2026-02-29 00:00','2026-01-01 24:00','2026-01-01T10:00Z','2026/4/31 15:15','abc'])
+    assert.equal(timeKey(t),null);
+  assert.equal(timeKey('2024-02-29 10:00:00.1'),timeKey('2024/02/29 10:00:00.100'));
+});
+test('invalid fields reported, zero denominator is null',()=>{
+  const r=analyze(head+row('ABORT')+row('F','25:00')+row('P','09:00','')+'bad');
+  assert.deepEqual(r.warnings.map(w=>w.code),['RESULT','TIME','ID','WIDTH']);
+  assert.equal(summarize(r.units).fpy,null);
+});
+test('structural errors stop parsing',()=>{
+  for(const [s,code] of [['','EMPTY'],[head,'EMPTY'],['sn,result\n1,f','MISSING station'],
+    [head.trim()+',unit\n1','AMBIGUOUS unit'],[head+'"x','QUOTE 2'],[head+'"x"zzz','QUOTE 2']])
+    assert.throws(()=>analyze(s),new RegExp(code));
+});
+test('export guards formula-like cells and includes UTF-8 BOM',()=>{
+  const csv=toCSV(analyze(head+row('F','09:00','=1+2','@something','-2')).units);
+  assert.equal(csv[0],'\uFEFF'); assert.match(csv,/"'-2","'=1\+2"/); assert.match(csv,/"'@something"/);
+});
+test('all binary sequences through seven attempts preserve accounting identities',()=>{
+  for(let n=1;n<=7;n++) for(let mask=0;mask<2**n;mask++){
+    const trials=Array.from({length:n},(_,i)=>row(mask&(1<<i)?'P':'F','09:0'+i));
+    const s=summarize(analyze(head+trials.reverse().join('')).units);
+    assert.equal(s.finalPass-s.firstPass,s.recovered-s.regressed);
+    assert.equal(s.retested,Number(n>1));
+    assert.equal(s.pareto.length,1-s.firstPass);
+    assert.equal(s.attempts,n);
+  }
+});
+test('CLI returns 0 for clean, 2 for partial and 1 for invalid input',()=>{
+  for(const [input,status] of [[example,0],[head+row()+'bad',2],['bad',1]]) {
+    const p=spawnSync(process.execPath,['cli.js','-'],{input,encoding:'utf8'});
+    assert.equal(p.status,status);
+    if(status!==1) assert.ok(JSON.parse(p.stdout).overall);
+  }
+});
