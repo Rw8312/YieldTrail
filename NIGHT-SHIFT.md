@@ -43,7 +43,7 @@ Differences use full precision. In B, 41 pairs failed first pass. Of those, 37 r
 
 ### 3. Check the concentration and challenge the hypothesis
 
-Of the 41 first failures, 29 carried the pressure drift label. Rig-3 had 23 / 191 such first failures (12.04%). The other fixtures combined had 6 / 573 (1.05%). This is a reason to investigate fixture assignment. It does not establish equipment failure. The script uses the fixture metadata for this synthetic breakdown. The general dashboard groups by station and unit.
+Of the 41 first failures, 29 carried the pressure drift label. Rig-3 had 23 / 191 such first failures (12.04%). The other fixtures combined had 6 / 573 (1.05%). This is a reason to investigate fixture assignment. It does not establish equipment failure. The dashboard groups by station and unit, then uses the first fixture for the breakdown. Choose **夜班对比** to reproduce this in v0.5.0 or later.
 
 Six B pairs crossed midnight. For instance, SIM-B0243 failed at 23:39:58 and passed at 00:00:58. Splitting this history at midnight creates a false new first pass. Use the complete shift export, not a single calendar day.
 
