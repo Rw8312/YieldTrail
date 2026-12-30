@@ -57,6 +57,18 @@ function exercise(){
   } catch(err) { document.body.textContent='YT_BROWSER_FAILED '+err.message; }
 }
 
+// The report renderer also contains a closing body tag in a JS string.
+// Append the probe only after the app script at the end of the document.
+function instrument(html) {
+  const end=html.lastIndexOf('</body>');
+  assert.ok(end>html.lastIndexOf('</script>'),'missing outer document boundary');
+  return html.slice(0,end)+'<script>('+exercise.toString()+')()</script>'+html.slice(end);
+}
+test('browser instrumentation preserves the entire application script',()=>{
+  const html=fs.readFileSync('YieldTrail.html','utf8');
+  assert.ok(instrument(html).startsWith(html.slice(0,html.lastIndexOf('</script>')+9)));
+});
+
 const chrome=process.env.YIELDTRAIL_CHROME || 'google-chrome';
 const found=spawnSync(chrome,['--version']).status===0;
 for(const width of [390,1280]) test('Chrome offline interaction at '+width+'px',
@@ -66,7 +78,7 @@ for(const width of [390,1280]) test('Chrome offline interaction at '+width+'px',
     try{
       const target=path.join(dir,'smoke.html');
       const html=fs.readFileSync('YieldTrail.html','utf8');
-      fs.writeFileSync(target,html.replace('</body>',()=>'<script>('+exercise.toString()+')()</script></body>'));
+      fs.writeFileSync(target,instrument(html));
       const result=spawnSync(chrome,['--headless','--disable-gpu','--no-first-run','--disable-background-networking',
         '--user-data-dir='+path.join(dir,'profile'),'--window-size='+width+',900','--dump-dom',pathToFileURL(target).href],
         {timeout:30000,encoding:'utf8'});
