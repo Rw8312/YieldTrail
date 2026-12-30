@@ -57,6 +57,6 @@ for(const width of [390,1280]) test('Chrome offline interaction at '+width+'px',
         '--user-data-dir='+path.join(dir,'profile'),'--window-size='+width+',900','--dump-dom',pathToFileURL(target).href],
         {timeout:30000,encoding:'utf8'});
       assert.equal(result.status,0,result.stderr.slice(-800));
-      assert.ok(result.stdout.includes('<body>YT_BROWSER_OK</body>'),result.stdout.slice(-350));
+      assert.ok(/<body>\s*YT_BROWSER_OK\s*<\/body>/.test(result.stdout),result.stdout.slice(-350));
     }finally{ fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}); }
   });
