@@ -1,0 +1,127 @@
+'use strict';
+
+// One attempt per row. This module is shared by the browser and Node.
+const YieldTrail = (() => {
+  const names = {
+    unit: ['sn','serial','serialnumber','unit','unitid','序列号','机器号','机台号'],
+    station: ['station','teststation','工站','站别','站点'],
+    time: ['time','timestamp','testtime','starttime','时间','测试时间'],
+    result: ['result','status','outcome','testresult','结果','测试结果'],
+    failure: ['failure','failurecode','error','errorcode','failitem','失败项','错误码','不良项']
+  };
+  const normalize = s => s.trim().toLowerCase().replace(/[ _-]/g,'');
+  const outcomes = new Map([
+    ...['pass','p','ok','通过','合格'].map(k=>[k,'PASS']),
+    ...['fail','f','ng','失败','不通过','不合格'].map(k=>[k,'FAIL'])
+  ]);
+
+  // Detect delimiters outside quoted headers. Preserve newlines in quoted cells.
+  function read(text) {
+    text = text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+    const header = text.split('\n').find(line=>line.trim()) || '';
+    const plain = header.replace(/"(?:[^"]|"")*"/g,'');
+    const sep = ['\t',',',';'].sort((a,b)=>plain.split(b).length-plain.split(a).length)[0];
+    const rows = [];
+    let quoted=false, closed=false, row=[], cell='', line=1, start=1;
+    for(let i=0;i<=text.length;i++) {
+      const ch=text[i] ?? '\n';
+      if(quoted) {
+        if(ch==='"' && text[i+1]==='"') { cell+='"'; i++; }
+        else if(ch==='"') { quoted=false; closed=true; }
+        else { if(ch==='\n') line++; cell+=ch; }
+      } else if(ch===sep || ch==='\n') {
+        row.push(cell.trim()); cell=''; closed=false;
+        if(ch==='\n') {
+          if(row.some(Boolean)) rows.push({line:start, cells:row});
+          row=[]; start=++line;
+        }
+      } else if(ch==='"' && cell==='' && !closed) quoted=true;
+      else if(ch==='"' || (closed && ch.trim())) throw Error('QUOTE '+line);
+      else cell+=ch;
+    }
+    if(quoted) throw Error('QUOTE '+start);
+    return rows;
+  }
+
+  function timeKey(value) {
+    // Interpret timestamps as local wall clock readings from one time zone.
+    const m=/^(\d{4})([-/])(\d\d?)\2(\d\d?)[ T](\d\d?):(\d\d)(?::(\d\d)(?:\.(\d{1,3}))?)?$/.exec(value);
+    if(!m) return null;
+    const y=+m[1], month=+m[3], day=+m[4], h=+m[5], min=+m[6], sec=+(m[7]||0);
+    if(y<1000 || month<1 || month>12 || day<1 || day>new Date(Date.UTC(y,month,0)).getUTCDate()
+      || h>23 || min>59 || sec>59) return null;
+    return Date.UTC(y,month-1,day,h,min,sec,+(m[8]||'').padEnd(3,'0'));
+  }
+
+  function analyze(text) {
+    const [head,...rows]=read(text);
+    if(!head) throw Error('EMPTY');
+    const keys=head.cells.map(normalize), index={};
+    for(const [name,aliases] of Object.entries(names)) {
+      const matches=keys.map((key,i)=>aliases.includes(key)?i:-1).filter(i=>i>=0);
+      if(matches.length>1) throw Error('AMBIGUOUS '+name);
+      if(!matches.length && name!=='failure') throw Error('MISSING '+name);
+      index[name]=matches[0];
+    }
+    if(!rows.length) throw Error('EMPTY');
+    const groups=new Map(), warnings=[];
+    let duplicates=0;
+    for(const {cells,line} of rows) {
+      const col=k=>cells[index[k]]||'';
+      const unit=col('unit'), station=col('station'), time=col('time');
+      const result=outcomes.get(col('result').toLowerCase()), at=timeKey(time);
+      const error=cells.length!==keys.length?'WIDTH':!unit||!station?'ID':at===null?'TIME':!result?'RESULT':'';
+      if(error) { warnings.push({line,code:error}); continue; }
+      const id=JSON.stringify([station,unit]);
+      if(!groups.has(id)) groups.set(id,{station,unit,events:new Map(),conflict:false});
+      const g=groups.get(id), old=g.events.get(at);
+      const failure=result==='FAIL'?col('failure'):'';
+      if(old) {
+        if(old.result===result && old.failure===failure) duplicates++;
+        else {
+          g.conflict=true;
+          warnings.push({line,code:'CONFLICT',other:old.line});
+        }
+      } else g.events.set(at,{at,time,result,failure,line});
+    }
+    const units=[];
+    let excluded=0;
+    for(const g of groups.values()) {
+      if(g.conflict) { excluded++; continue; }
+      const path=[...g.events.values()].sort((a,b)=>a.at-b.at);
+      units.push({unit:g.unit,station:g.station,first:path[0],last:path.at(-1),path});
+    }
+    units.sort((a,b)=>a.first.at-b.first.at || a.first.line-b.first.line);
+    return {rows:rows.length,units,warnings,duplicates,excluded};
+  }
+
+  function summarize(units) {
+    const counts={total:units.length,attempts:0,firstPass:0,finalPass:0,retested:0,recovered:0,regressed:0};
+    const faults=new Map();
+    for(const {path,first,last} of units) {
+      const pass=first.result==='PASS', final=last.result==='PASS';
+      counts.attempts+=path.length;
+      counts.firstPass+=Number(pass); counts.finalPass+=Number(final);
+      counts.retested+=Number(path.length>1);
+      counts.recovered+=Number(!pass&&final); counts.regressed+=Number(pass&&!final);
+      if(!pass) faults.set(first.failure,(faults.get(first.failure)||0)+1);
+    }
+    const rate=n=>counts.total?n/counts.total:null;
+    return {...counts,fpy:rate(counts.firstPass),finalYield:rate(counts.finalPass),
+      retestRate:rate(counts.retested),pareto:[...faults].sort((a,b)=>b[1]-a[1])};
+  }
+
+  function toCSV(units) {
+    function cell(x) {
+      let s=String(x);
+      if(/^[\s\u0000-\u001f]*[=+@\-＝＋＠－]/u.test(s)) s="'"+s;
+      return '"'+s.replace(/"/g,'""')+'"';
+    }
+    const head=['station','unit','attempts','first_time','first_result','first_failure','last_time','last_result','last_failure','sequence'];
+    return '\uFEFF'+[head,...units.map(({station,unit,path,first,last})=>
+      [station,unit,path.length,first.time,first.result,first.failure,last.time,last.result,last.failure,
+        path.map(e=>e.result).join(' > ')])].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+  }
+  return {analyze,summarize,toCSV,timeKey};
+})();
+if(typeof module!=='undefined') module.exports=YieldTrail;
