@@ -21,6 +21,13 @@ function exercise(){
     el('trendRows').children[3].click();
     expect(el('page').innerText.includes('50 组'),'cohort traces');
     fits();
+    el('brief').open=true;
+    el('language').value='en';
+    el('language').dispatchEvent(new Event('change'));
+    expect(el('preview').innerText.includes('34 / 50'),'brief totals');
+    expect(!el('preview').innerText.includes('Sample-'),'brief masking');
+    fits();
+    el('brief').open=false;
     el('clearFocus').click();
     el('demo').click();
     const header='sn,station,time,result,failure\n';
