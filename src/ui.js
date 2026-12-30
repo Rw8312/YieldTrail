@@ -15,7 +15,7 @@ const messages={
 };
 let report,scope=[],filtered=[],page=0,version=0;
 const size=30;
-const fields={unit:'机器号',station:'工站',time:'测试时间',result:'结果',failure:'失败项'};
+const fields={unit:'机器号',station:'工站',time:'测试时间',result:'结果',failure:'失败项',fixture:'治具'};
 let pending=null, baseline=null, currentId=0, comparison=null;
 let aliases={}, stations=[];
 const display=(type,value)=>!value?'':$('reveal').checked?value:aliases[type].get(value);
@@ -51,6 +51,7 @@ function discardMapping(){
   for(const field of Object.keys(fields)) $('map-'+field).replaceChildren();
 }
 function dropCurrent(){
+  clearFixtures();
   $('preview').textContent=''; $('brief').open=false;
   buckets=[]; resetFocus(); $('trendRows').replaceChildren(); $('trendMsg').textContent=''; $('binRange').textContent='';
   report=null; scope=[]; filtered=[]; comparison=null; stations=[]; aliases={};
@@ -77,7 +78,7 @@ function load(data,name,demo=false,mapping=null) {
         $('raw').value=''; $('paste').open=false;
         for(const field of Object.keys(fields)) {
           const el=$('map-'+field);
-          el.add(new Option(field==='failure'?'忽略':'请选择','-1'));
+          el.add(new Option((field==='failure'||field==='fixture')?'忽略':'请选择','-1'));
           info.headers.forEach((h,i)=>el.add(new Option((i+1)+' · '+(h||'空列名'),String(i))));
           el.value=String(info.columns[field]);
         }
@@ -110,7 +111,8 @@ $('applyMap').onclick=()=>{
   const mapping={},used=new Set();
   for(const [field,label] of Object.entries(fields)){
     const n=Number($('map-'+field).value);
-    if(n<0 && field!=='failure') { $('mappingNote').textContent='请匹配'+label+'列。'; return; }
+    if(n<0 && (field==='failure'||field==='fixture')) {mapping[field]=-1;continue;}
+    if(n<0) { $('mappingNote').textContent='请匹配'+label+'列。'; return; }
     if(used.has(n)) { $('mappingNote').textContent=label+'与其他字段重复使用同一列。'; return; }
     used.add(n); mapping[field]=n;
   }
@@ -165,7 +167,7 @@ function render() {
   $('privacy').textContent=raw?'当前显示原值 · 仅供本地核对':'已隐藏标识和时间 · 仅本地处理';
   $('export').hidden=!raw; $('unsafe').hidden=!raw;
   $('query').placeholder=raw?'搜索机器号或失败项':'搜索代号，如 U001';
-  drawComparison(); drawTrends();
+  drawComparison(); drawTrends(); drawFixtures();
   const s=YieldTrail.summarize(scope), total=s.total;
   const cards=[
     [$('station').value?'投入机器':'机器 × 工站',total,s.attempts+' 次有效测试'],
@@ -226,7 +228,7 @@ $('pin').onclick=()=>{
   baseline={id:currentId,synthetic:report.synthetic,units:YieldTrail.snapshot(report.units),warnings:report.warnings.length};
   drawComparison(); refreshBrief();
 };
-$('overlap').onchange=()=>{drawComparison();refreshBrief();};
+$('overlap').onchange=()=>{resetFocus();search();drawComparison();renderFixtures();refreshBrief();};
 $('unpin').onclick=()=>{
   const station=selectedStation();
   baseline=null; $('source').textContent=$('source').textContent.replace(/^当前 B · /,'');
@@ -371,6 +373,68 @@ $('saveMd').onclick=()=>{
 $('saveHtml').onclick=()=>{
   const model=reportModel();
   if(model) save(Reports.html(model),'report','html','text/html');
+};
+let fixtureRows=[], fixtureFaults=[];
+function clearFixtures(){
+  fixtureRows=[]; fixtureFaults=[];
+  $('fixturePanel').hidden=true;
+  $('fixtureRows').replaceChildren();
+  $('fixtureFault').replaceChildren();
+  $('fixtureNote').textContent='';
+}
+function drawFixtures(){
+  clearFixtures();
+  if(!report.hasFixture) return;
+  $('fixturePanel').hidden=false;
+  $('fixtureFault').add(new Option('全部首测失败','-1'));
+  fixtureFaults=YieldTrail.summarize(scope).pareto.map(([name])=>name);
+  fixtureFaults.forEach((v,i)=>$('fixtureFault').add(new Option(display('failure',v)||'未记录失败项',String(i))));
+  $('fixtureFault').value='-1';
+  renderFixtures();
+}
+function renderFixtures(){
+  if(!report?.hasFixture) return;
+  const excluded=Boolean(comparison && !comparison.includeOverlap);
+  const fault=fixtureFaults[Number($('fixtureFault').value)]??null;
+  fixtureRows=YieldTrail.fixtureSummary(scope,{all:report.units,failure:fault,exclude:excluded?baseline.units:[]});
+  const body=$('fixtureRows'); body.replaceChildren();
+  let pairs=0,hits=0,unknown=0,conflicts=0;
+  for(const row of fixtureRows){
+    pairs+=row.total; hits+=row.hits.length; conflicts+=row.conflicts;
+    if(!row.fixture) unknown+=row.total;
+    const label=$('reveal').checked?(row.fixture||'未归属'):row.fixtureCode;
+    const tr=make('tr'), cell=make('td');
+    const inspect=make('button',row.hits.length+' / '+row.total,'minor');
+    inspect.disabled=!row.hits.length;
+    inspect.onclick=()=>{
+      focusGroup=row.hits;
+      $('traceTitle').textContent='首测失败 · '+display('station',row.station)+' / '+label;
+      $('clearFocus').hidden=false;
+      $('query').value=''; $('filter').selectedIndex=0; search();
+      $('traceTitle').focus();
+    };
+    cell.append(inspect);
+    tr.append(make('td',display('station',row.station)),make('td',label),cell,
+      make('td',(row.rate*100).toFixed(2)+'%'),make('td',pct(row.low)+' – '+pct(row.high)),make('td',row.moved));
+    body.append(tr);
+  }
+  $('fixtureExport').disabled=!pairs;
+  $('fixtureNote').textContent=(comparison?(excluded?'当前 B 批 · 剔除重叠组':'当前 B 批 · 含重叠组'):'当前批次')+
+    ' · 选中首测失败 '+hits+' / '+pairs+' 组 · 未归属 '+unknown+' 组（含治具冲突 '+conflicts+' 组）';
+}
+$('fixtureFault').onchange=()=>{resetFocus();search();renderFixtures();};
+$('fixtureExport').onclick=()=>{if(fixtureRows.length) save(YieldTrail.fixtureCSV(fixtureRows),'fixtures');};
+$('night').onclick=()=>{
+  if((baseline||pending||report&&!report.synthetic) && !confirm('载入虚构夜班对比会清除当前数据和基准。继续吗？')) return;
+  $('clear').click();
+  const shifts=nightShift();
+  load(shifts.a,'模拟夜班 A',true);
+  $('pin').click();
+  load(shifts.b,'模拟夜班 B · 已核对',true);
+  const index=fixtureFaults.indexOf('Pressure drift');
+  if(index>=0) $('fixtureFault').value=String(index);
+  renderFixtures();
+  $('fixtureTitle').focus();
 };
 $('minimum').value='30'; $('goal').value='90';
 $('demo').click();

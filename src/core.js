@@ -7,6 +7,7 @@ const YieldTrail = (() => {
     station: ['station','teststation','工站','站别','站点'],
     time: ['time','timestamp','testtime','starttime','时间','测试时间'],
     result: ['result','status','outcome','testresult','结果','测试结果'],
+    fixture: ['fixture','fixtureid','jig','jigid','治具','治具号','治具编号','夹具','夹具号'],
     failure: ['failure','failurecode','error','errorcode','failitem','失败项','错误码','不良项']
   };
   const normalize = s => s.trim().toLowerCase().replace(/[ _-]/g,'');
@@ -59,7 +60,7 @@ const YieldTrail = (() => {
     for(const [name,aliases] of Object.entries(names)) {
       const matches=keys.map((key,i)=>aliases.includes(key)?i:-1).filter(i=>i>=0);
       if(matches.length>1) errors.push('AMBIGUOUS '+name);
-      if(!matches.length && name!=='failure') errors.push('MISSING '+name);
+      if(!matches.length && name!=='failure' && name!=='fixture') errors.push('MISSING '+name);
       columns[name]=matches.length===1?matches[0]:-1;
     }
     return {columns,errors};
@@ -80,7 +81,7 @@ const YieldTrail = (() => {
     const index={}, used=new Set();
     for(const name of Object.keys(names)) {
       const i=mapping ? (mapping[name]??-1) : columns[name];
-      if(i===-1 && name==='failure') { index[name]=i; continue; }
+      if(i===-1 && (name==='failure'||name==='fixture')) { index[name]=i; continue; }
       if(!Number.isInteger(i)||i<0||i>=keys.length) throw Error('MISSING '+name);
       if(used.has(i)) throw Error('REUSED '+name);
       used.add(i); index[name]=i;
@@ -97,13 +98,17 @@ const YieldTrail = (() => {
       if(!groups.has(id)) groups.set(id,{station,unit,events:new Map(),conflict:false});
       const g=groups.get(id), old=g.events.get(at);
       const failure=result==='FAIL'?col('failure'):'';
+      const fixture=col('fixture');
       if(old) {
-        if(old.result===result && old.failure===failure) duplicateLines.push({line,code:'DUPLICATE',other:old.line});
+        if(old.result===result && old.failure===failure) {
+          if(old.fixture!==fixture){old.fixture=''; old.fixtureConflict=true;}
+          duplicateLines.push({line,code:'DUPLICATE',other:old.line});
+        }
         else {
           g.conflict=true;
           warnings.push({line,code:'CONFLICT',other:old.line});
         }
-      } else g.events.set(at,{at,time,result,failure,line});
+      } else g.events.set(at,{at,time,result,failure,line,fixture});
     }
     const units=[];
     let excluded=0;
@@ -113,7 +118,7 @@ const YieldTrail = (() => {
       units.push({unit:g.unit,station:g.station,first:path[0],last:path.at(-1),path});
     }
     units.sort((a,b)=>a.first.at-b.first.at || a.first.line-b.first.line);
-    return {rows:rows.length,units,warnings,duplicates:duplicateLines.length,duplicateLines,excluded};
+    return {hasFixture:index.fixture>=0,rows:rows.length,units,warnings,duplicates:duplicateLines.length,duplicateLines,excluded};
   }
 
   function summarize(units) {
@@ -215,6 +220,48 @@ const YieldTrail = (() => {
     return table([['period','index','total','first_pass','fpy','low95','high95','final_yield','retest_rate','target','minimum','status'],
       ...trends(units,options).map(b=>[period,b.index,b.total,b.firstPass,b.fpy,b.low,b.high,b.finalYield,b.retestRate,target,min,b.flag])]);
   }
-  return {wilson,trends,trendCSV,inspect,analyze,summarize,toCSV,timeKey,compare,snapshot,summaryCSV,comparisonCSV,auditCSV};
+  // Attribute an entire history to its first attempt. A later fixture change
+  // must never move a failure into a different denominator.
+  function fixtureSummary(units,{all=units,failure=null,exclude=[]}={}) {
+    const ids=new Map(), stations=new Map(), faultIds=new Map();
+    const assign=(map,v,prefix)=>{
+      if(v && !map.has(v)) map.set(v,prefix+String(map.size+1).padStart(3,'0'));
+    };
+    for(const u of all){
+      assign(stations,u.station,'S');
+      assign(ids,u.first.fixture,'T');
+      for(const e of u.path) assign(faultIds,e.failure,'F');
+    }
+    const skip=new Set(exclude.map(u=>JSON.stringify([u.station,u.unit])));
+    const bins=new Map();
+    for(const u of units){
+      if(skip.size && skip.has(JSON.stringify([u.station,u.unit]))) continue;
+      const {first,station}=u, fixture=first.fixture||'';
+      const key=JSON.stringify([station,fixture]);
+      if(!bins.has(key)) bins.set(key,{
+        station,fixture,stationCode:stations.get(station),fixtureCode:ids.get(fixture)||'UNKNOWN',
+        faultCode:failure===null?'ALL':faultIds.get(failure)||'UNLABELED',
+        group:[],hits:[],moved:0,conflicts:0
+      });
+      const row=bins.get(key);
+      row.group.push(u);
+      if(first.result==='FAIL' && (failure===null || first.failure===failure)) row.hits.push(u);
+      if(fixture && u.path.some(e=>e.fixture && e.fixture!==fixture)) row.moved++;
+      if(first.fixtureConflict) row.conflicts++;
+    }
+    const rows=[...bins.values()];
+    for(const row of rows){
+      row.total=row.group.length;
+      row.rate=row.hits.length/row.total;
+      [row.low,row.high]=wilson(row.hits.length,row.total);
+    }
+    return rows.sort((a,b)=>a.stationCode.localeCompare(b.stationCode) || b.rate-a.rate || b.total-a.total);
+  }
+
+  function fixtureCSV(rows){
+    return table([['station_code','fixture_code','first_failure_code','pairs','first_failures','rate','low95','high95','changed_fixture','conflicting_first_fixture'],
+      ...rows.map(r=>[r.stationCode,r.fixtureCode,r.faultCode,r.total,r.hits.length,r.rate,r.low,r.high,r.moved,r.conflicts])]);
+  }
+  return {fixtureSummary,fixtureCSV,wilson,trends,trendCSV,inspect,analyze,summarize,toCSV,timeKey,compare,snapshot,summaryCSV,comparisonCSV,auditCSV};
 })();
 if(typeof module!=='undefined') module.exports=YieldTrail;
