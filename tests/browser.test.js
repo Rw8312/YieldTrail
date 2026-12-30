@@ -16,6 +16,13 @@ function exercise(){
   try {
     expect(el('cards').innerText.includes('73.7%'),'demo');
     fits();
+    el('week').click();
+    expect(el('trendRows').children.length===7,'trend chart');
+    el('trendRows').children[3].click();
+    expect(el('page').innerText.includes('50 组'),'cohort traces');
+    fits();
+    el('clearFocus').click();
+    el('demo').click();
     const header='sn,station,time,result,failure\n';
     paste(header+'SampleAlpha,Desk,2026-05-01 10:00,F,FaultAlpha\nSampleBeta,Desk,2026-05-01 10:01,P,');
     expect(el('body').innerText.includes('U001')&&!document.body.innerText.includes('SampleAlpha'),'mask');

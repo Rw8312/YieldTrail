@@ -100,3 +100,34 @@ test('clear invalidates an unfinished file read',async()=>{
   e.clear.click();await pending;
   assert.equal(e.panel.hidden,true);assert.equal(e.body.children.length,0);
 });
+
+test('a synthetic week supports threshold changes, drill-down and clear',()=>{
+  const e=setup();
+  e.week.click();
+  assert.equal(e.trendRows.children.length,7);
+  assert.match(e.trendRows.children[3].className,/alert/);
+  e.traceTitle.focus=()=>{};
+  e.trendRows.children[3].click();
+  assert.match(e.page.textContent,/50 组/);
+  assert.equal(e.cards.children[0].children[1].textContent,350);
+  e.clearFocus.click();
+  assert.match(e.page.textContent,/350 组/);
+  e.minimum.value='60'; e.minimum.oninput();
+  assert.match(e.trendRows.children[3].className,/small/);
+  e.goal.value='';e.goal.oninput();
+  assert.equal(e.trendCSV.disabled,true);
+  e.clear.click(); assert.equal(e.trendRows.children.length,0);
+});
+test('hourly trend pages have no gaps and mask calendar labels',()=>{
+  const e=setup();
+  e.raw.value='sn,station,time,result\n'+Array.from({length:63},(_,i)=>
+    i+',X,2030-01-0'+(1+Math.floor(i/24))+' '+(i%24)+':00,P').join('\n');
+  e.run.click();e.period.value='hour';e.period.onchange();
+  const labels=()=>e.trendRows.children.map(b=>b.children[0].textContent);
+  assert.deepEqual(labels(),['#61','#62','#63']);
+  e.binBack.click();assert.equal(labels()[0],'#31');
+  e.binBack.click();assert.equal(labels()[0],'#1');
+  e.binNext.click();assert.equal(labels().at(-1),'#60');
+  e.reveal.checked=true;e.reveal.onchange();
+  assert.equal(labels()[0],'2030-01-03 12:00');
+});
