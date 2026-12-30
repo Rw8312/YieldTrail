@@ -6,9 +6,9 @@ const brief=require('./src/report.js');
 const [input,format,other,extra]=process.argv.slice(2);
 const readFile=name=>yt.analyze(fs.readFileSync(name==='-'?0:name,'utf8'));
 const compare=format==='--compare';
-if(!input || ![undefined,'--csv','--summary','--audit','--compare','--trend','--hourly','--html','--markdown'].includes(format) ||
+if(!input || ![undefined,'--csv','--fixtures','--summary','--audit','--compare','--trend','--hourly','--html','--markdown'].includes(format) ||
     extra || compare!==Boolean(other) || (compare && input==='-' && other==='-')) {
-  console.error('Usage: node cli.js <file.csv|-> [--csv | --summary | --audit | --trend | --hourly | --html | --markdown | --compare other.csv]');
+  console.error('Usage: node cli.js <file.csv|-> [--csv | --fixtures | --summary | --audit | --trend | --hourly | --html | --markdown | --compare other.csv]');
   process.exitCode=1;
 } else {
   try {
@@ -19,6 +19,10 @@ if(!input || ![undefined,'--csv','--summary','--audit','--compare','--trend','--
     else if(format==='--html'||format==='--markdown'){
       const model=brief.build(units,{english:true,warnings:report.warnings.length});
       process.stdout.write(format==='--html'?brief.html(model):brief.markdown(model));
+    }
+    else if(format==='--fixtures'){
+      if(!report.hasFixture) throw Error('MISSING fixture');
+      process.stdout.write(yt.fixtureCSV(yt.fixtureSummary(units)));
     }
     else if(format==='--summary') process.stdout.write(yt.summaryCSV(units));
     else if(format==='--audit') process.stdout.write(yt.auditCSV(report));

@@ -10,7 +10,15 @@
 
 **Explore the numbers on GitHub.** Open the [sample report](example-report.md) and compare days 3 and 4. Both days have 50 pairs. First passes fell from 46 to 34, a 24 percentage point drop. Days 4 and 5 warrant review at the demonstration threshold. The data cannot tell us why.
 
-**v0.4.0** · Browser interface in Simplified Chinese · Reports in English and Chinese · Node.js CLI · Zero runtime packages
+**v0.5.0** · Browser interface in Simplified Chinese · Reports in English and Chinese · Node.js CLI · Zero runtime packages
+
+## Compare first-test fixtures
+
+Select **夜班对比** to load two synthetic shifts with the overlap rule enabled. The first row shows 23 pressure drift failures out of 191 first tests on Rig-3. Select **23 / 191** to inspect those histories. Include the four shared reference units and the denominator becomes 192 per fixture. This does not establish a cause.
+
+For your own authorized offline data, add an optional `fixture` column. Rows are split by station and attributed to the earliest valid fixture, even if a later retest moves. A failure filter changes the numerator only. Each row uses all eligible first attempts for that fixture as its denominator. The fixture table follows B's overlap rule when comparing batches. Other dashboard cards and trends still use the full current scope.
+
+Blank first fixtures and conflicting fixture labels on otherwise identical first attempts go to UNKNOWN. Review the conflict count before comparing. Fixture changes count pairs with a known first fixture and at least one different known fixture later. The CSV always uses per-import codes. It omits raw labels even in reveal mode. The CLI exports all first failures for one file without baseline exclusions. A file with no fixture header returns exit status 1 in this mode.
 
 ## Generate a review offline
 
@@ -20,7 +28,7 @@ The trend table displays up to eight recent periods. Review counts cover every o
 
 ## Find a change in one minute
 
-[Download the offline dashboard](https://github.com/wolsoug-ai/YieldTrail/releases/latest/download/YieldTrail.html) and open it in a browser. Choose **七日示例** for 350 synthetic station-unit pairs. Day 4 drops to 34 first passes out of 50. Click the row to see the attempts, then use **取消时段筛选** to restore the full list. The cards keep their original scope.
+[Download the offline dashboard](https://github.com/wolsoug-ai/YieldTrail/releases/latest/download/YieldTrail.html) and open it in a browser. Choose **七日示例** for 350 synthetic station-unit pairs. Day 4 drops to 34 first passes out of 50. Click the row to see the attempts, then use **取消轨迹分组** to restore the full list. The cards keep their original scope.
 
 **v0.3.0** adds hourly and daily cohorts, assigned by the first valid attempt in the source time zone. Later retries stay with that cohort. Empty periods are omitted. Exported trends use sequential indices, without timestamps or labels. The dashboard starts on the latest page of up to 30 observed periods.
 
@@ -65,6 +73,7 @@ sn,station,time,result,failure
 | station | Text, case sensitive. Also accepts test station. |
 | time | YYYY-MM-DD HH:mm, optional seconds and 1–3 fraction digits. Slash dates and T separators accepted. No offsets or serial dates. |
 | result | PASS, P, OK, FAIL, F, NG, case insensitive. Unknown values generate warnings. |
+| fixture | Optional. Also accepts fixture_id, jig, jig_id, 治具号, 治具编号, 夹具号. |
 | failure | Optional. A single first-failure label for each failed attempt. Empty labels are grouped. |
 
 ## Counting rules
@@ -82,6 +91,8 @@ Use Node.js 22 or 24. Run commands in the repository root.
 
 ~~~sh
 node cli.js examples/demo.csv
+node night-shift.js b > shift-b.csv
+node cli.js shift-b.csv --fixtures > fixtures.csv
 node cli.js examples/demo.csv --html > review.html
 node cli.js examples/demo.csv --markdown > review.md
 node cli.js examples/demo.csv --trend > daily.csv
@@ -103,9 +114,11 @@ Edit src/core.js for parsing and metrics, src/report.js for the aggregate report
 
 ## 中文说明
 
+点击「夜班对比」载入两班虚构记录。在「首测治具对比」中点 23 / 191 查看压力漂移轨迹。导入自己的授权文件时可加「治具号」列。按工站分开，归属首测治具。换治具复测不改变分母。首测治具为空或有冲突时归入未归属组。对比中的治具表跟随 B 批重叠组开关。导出使用本次导入代号，跨文件不要直接比较代号。
+
 [下载离线版](https://github.com/wolsoug-ai/YieldTrail/releases/latest/download/YieldTrail.html)，用浏览器打开。展开「生成离线报告」可预览和下载中英文打印版或 Markdown。报告只含汇总统计，不包含工站名称、原始标识或日期。包含基准时，报告会写明重叠组处理方式。
 
-点击「七日示例」，查看第 4 天的 34 / 50 和后续恢复。按首测时间分组，跨日复测仍归入首测日。目标值和最少组数可修改。趋势导出仅含时段序号和统计量。调整工站、时间粒度或阈值会取消时段筛选。
+点击「七日示例」，查看第 4 天的 34 / 50 和后续恢复。按首测时间分组，跨日复测仍归入首测日。目标值和最少组数可修改。趋势导出仅含时段序号和统计量。调整工站、时间粒度或阈值会取消轨迹分组。
 
 1. 下载并打开 YieldTrail.html，先看虚构样例。切换到 Audio，首测和末测都是 7 台通过，但有 1 台恢复、1 台由通过转为失败。
 2. 点击「导入 CSV / TSV」，或展开「从 Excel 粘贴数据」，连同表头复制。推荐列名为机器号、工站、测试时间、结果、失败项。前四列必填。时间示例为 2026-04-01 08:03:00。结果支持通过、失败、合格、不合格及上表英文值。
