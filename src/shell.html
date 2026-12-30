@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <title>YieldTrail · 测试良率</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#142f39;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;--teal:#007866;--border:#dce4e8;--muted:#536b75;font-variant-numeric:tabular-nums}
@@ -14,30 +14,67 @@ h1,h2,p{margin:0}h1{font-size:clamp(24px,3.2vw,33px);letter-spacing:-1px}h2{font
 .cards small{display:block;font-size:13px}.columns{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-bottom:14px}.columns section{min-width:0}.chart{display:grid;gap:14px;padding-top:16px;max-height:290px;overflow:auto}.chart label{display:flex;gap:8px;justify-content:space-between;align-items:baseline;overflow-wrap:anywhere}.chart b{white-space:nowrap}.bar{height:9px;margin-top:6px;background:#eef2f4;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:#008573;border-radius:5px}.amber i{background:#dc8428}.blue i{background:#4971b0}.red i{background:#bf4e49}
 #source{overflow-wrap:anywhere;font-weight:600;color:var(--teal)}#source.demo{color:#86550d}#warn,#err{background:#fff4e2;border:1px solid #edcca0;color:#814613;padding:12px 16px;border-radius:10px;margin-bottom:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:185px;overflow:auto}#err{background:#fff0ed;color:#882820}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}td,th{padding:12px 11px;text-align:left;border-bottom:1px solid #e6edef}th{color:#48616b;background:#f7f9fa;font-weight:600}td:first-child,.mono{font-family:ui-monospace,monospace}.scroll{overflow:auto;margin:14px 0}td{max-width:340px;white-space:normal;overflow-wrap:anywhere;min-width:95px}.path{min-width:165px}.pill{display:inline-block;border-radius:5px;font-size:11px;padding:3px 7px;font-weight:700;background:#e1f4ed;color:#086550}.bad{background:#ffe8e2;color:#a5382b}.end{padding:16px 0 26px;color:var(--muted);font-size:12px}.compact{gap:7px;justify-content:flex-start}.hint{font-size:12px;margin-top:3px}#page{font-size:13px}#query{width:165px}
 @media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr);gap:9px}.cards article,.block{padding:14px}.columns{grid-template-columns:1fr}.top{margin:16px 0}.row{gap:9px}.compact{gap:6px}nav small{font-size:11px}button,select,input{padding:8px 10px;font-size:13px}.cards small{font-size:12px}#query{width:134px}}
+
+[hidden]{display:none!important}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #75bfc3;outline-offset:2px}
+input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;vertical-align:middle;margin:0 4px 2px 0}
+.toggle{font-size:13px;cursor:pointer}.minor{color:#436170;background:transparent;border-color:transparent;padding:6px}
+#source{font-size:15px}#quality{font-size:13px}.rail{margin:14px 0;gap:10px}
+#mapper,#compare{margin:14px 0;background:#fff;border:1px solid #b6d6d4}
+#mapgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+#mapgrid select{display:block;width:100%;margin-top:5px;padding:9px}
+#mappingNote{color:#81511a}.status{padding:5px 10px;background:#dcf2ea;color:#116852;border-radius:6px;font-size:12px}
+#compare{border-left:4px solid #008573}#diff td{min-width:75px}#diff td:first-child{font:inherit;font-weight:600}
+#diff td:last-child{font-weight:700}.gain{color:#087563}.loss{color:#b34121}
+#compareText,#compareHelp{margin-top:6px}#compareHelp{font-size:13px}#unsafe{color:#9c3a22;font-size:13px}
+#clear{background:transparent;border-color:#65808a;color:white;font-size:12px;padding:6px 11px}
+#clear:hover{background:#244956}header small{margin-left:auto}.cards article{position:relative;overflow:hidden}
+.cards article:nth-child(2){border-color:#b5dcd1;background:#f6fffc}
+#tag{color:#007866;font-size:12px;font-weight:700;letter-spacing:.1em}
+#panel .row{min-width:0}#station{max-width:min(290px,100%)}.toolbar{margin:14px 0;gap:8px}
+#query{font-size:14px}.notice{font-size:13px;margin-top:6px}
+@media(max-width:620px){nav{gap:8px}.logo svg{width:25px}b.logo{font-size:18px}nav small{font-size:10px}
+.top{gap:12px}.toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar button,.toolbar select{width:100%}
+.cards strong{font-size:26px}.cards article{padding:12px}h2{font-size:16px}#mapgrid{grid-template-columns:1fr 1fr}
+#compare{padding:12px}#compare td,#compare th{min-width:59px;padding:10px 4px;font-size:12px}#compare td:first-child{min-width:78px}
+#compare td:last-child{min-width:80px}.row.compact{max-width:100%}.block{min-width:0}.pill{font-size:10px}}
 </style>
 </head>
 <body>
-<header><nav><b class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#77ead1"/><path d="M6 21h5l4-11 4 13 3-9h4" stroke="#102e38" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>YieldTrail</b><small>●　离线运行　 /　 v0.1.0</small></nav></header>
+<header><nav><b class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#77ead1"/><path d="M6 21h5l4-11 4 13 3-9h4" stroke="#102e38" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>YieldTrail</b><small>●　离线运行　 /　 v0.2.0</small><button id="clear">清空数据</button></nav></header>
 <main>
-<div class="row top"><div><h1>测试良率与复测分析</h1><p>按工站和机器号归组，按测试时间排序。</p></div>
+<div class="row top"><div><div id="tag">YIELD ANALYSIS</div><h1>测试良率与复测分析</h1><p>追踪每台机器的首测、复测和末测结果。</p></div>
 <div class="row compact"><button id="demo">恢复示例</button><button id="upload" class="primary">导入 CSV / TSV</button><input id="file" hidden type="file" accept=".csv,.tsv,.txt"></div></div>
 <details id="paste"><summary>从 Excel 粘贴数据或查看列格式</summary>
 <p>复制包含表头的整块数据。每行代表一次完整的工站测试，失败项可留空。请使用同一时区。支持 UTF-8 文件。</p>
-<textarea id="raw" aria-label="粘贴测试数据" placeholder="机器号&#9;工站&#9;测试时间&#9;结果&#9;失败项&#10;UT-01&#9;Audio&#9;2026-04-01 10:00:00&#9;FAIL&#9;Noise"></textarea>
+<textarea id="raw" autocomplete="off" spellcheck="false" aria-label="粘贴测试数据" placeholder="机器号&#9;工站&#9;测试时间&#9;结果&#9;失败项&#10;UT-01&#9;Audio&#9;2026-04-01 10:00:00&#9;FAIL&#9;Noise"></textarea>
 <div class="row"><span class="sub">也可使用 sn, station, time, result, failure</span><button id="run" class="primary">分析粘贴内容</button></div></details>
+<div class="row rail"><label class="toggle"><input type="checkbox" id="manual">导入前手动匹配列</label><span class="status" id="privacy">本地处理 · 默认隐藏标识</span></div>
+<section id="mapper" class="block" hidden>
+<h2>匹配数据列</h2><p>下方显示原始表头。按列序号区分重名列，每列只可选择一次。</p>
+<div id="mapgrid"><label>机器号<select id="map-unit"></select></label><label>工站<select id="map-station"></select></label><label>测试时间<select id="map-time"></select></label><label>结果<select id="map-result"></select></label><label>失败项（可选）<select id="map-failure"></select></label></div>
+<div class="row"><span id="mappingNote" role="status"></span><div class="row compact"><button id="cancelMap">取消</button><button id="applyMap" class="primary">应用并分析</button></div></div>
+</section>
 <div id="err" role="alert" hidden></div>
 <div id="panel">
-<div class="row"><div><span id="source"></span><p id="quality" class="hint"></p></div><select id="station" aria-label="选择工站"></select></div>
+<div class="row"><div><span id="source"></span><p id="quality" class="hint"></p></div><label class="toggle"><input type="checkbox" id="reveal">显示原始标识和时间</label></div>
+<div class="row toolbar"><select id="station" aria-label="选择工站"></select>
+<button id="pin">将本批设为基准 A</button><button id="summary">导出汇总</button><button id="audit">导出异常行号</button></div>
 <div id="cards" class="cards"></div>
 <div id="warn" role="status" hidden></div>
+<section class="block" id="compare" hidden>
+<div class="row"><h2>批次对比　A → B</h2><button id="unpin" class="minor">移除基准</button></div>
+<p id="compareText"></p><div id="compareData"><div class="scroll"><table><thead><tr><th>指标</th><th>基准 A</th><th>当前 B</th><th>变化 B − A</th></tr></thead><tbody id="diff"></tbody></table></div>
+<div class="row"><label class="toggle"><input type="checkbox" id="overlap">两侧都计入重叠组</label><button id="exportDiff">导出对比</button></div></div>
+<p id="compareHelp"></p></section>
 <div class="columns"><section class="block"><h2>首测到末测</h2><p id="insight" class="hint"></p><div id="flow" class="chart"></div></section>
 <section class="block"><h2>首测失败项排行</h2><p class="hint" id="paretoNote"></p><div id="pareto" class="chart"></div></section></div>
-<section class="block"><div class="row"><h2>测试轨迹</h2><div class="row compact"><input id="query" type="search" placeholder="搜索机器号或失败项" aria-label="搜索机器号或失败项"><select id="filter" aria-label="筛选记录"><option>全部轨迹</option><option>有复测</option><option>复测恢复</option><option>末测失败</option><option>通过转失败</option></select><button id="export">导出明细</button></div></div>
-<div class="scroll"><table><thead><tr><th>机器号</th><th>工站</th><th>测试顺序</th><th>首测失败项</th><th>末测失败项</th><th>末测时间</th></tr></thead><tbody id="body"></tbody></table></div>
+<section class="block"><div class="row"><h2>测试轨迹</h2><div class="row compact"><input id="query" autocomplete="off" spellcheck="false" type="search" placeholder="搜索机器号或失败项" aria-label="搜索机器号或失败项"><select id="filter" aria-label="筛选记录"><option>全部轨迹</option><option>有复测</option><option>复测恢复</option><option>末测失败</option><option>通过转失败</option></select><button id="export">导出原始明细</button></div></div>
+<p id="unsafe" hidden>原始明细含标识、时间和失败项，仅供本地核对。对外分享前请审查内容。</p><div class="scroll"><table><thead><tr><th>机器号</th><th>工站</th><th>测试顺序</th><th>首测失败项</th><th>末测失败项</th><th>末测时间</th></tr></thead><tbody id="body"></tbody></table></div>
 <div class="row"><span id="page" class="sub"></span><div class="row compact"><button id="prev">上一页</button><button id="next">下一页</button></div></div></section>
-<details><summary>如何核对统计口径</summary><p>全部工站以「机器号 × 工站」为单位。同一台机器经过两个工站算两组，不能当作整机直通率。首测与末测分别取每组最早和最晚的有效记录。复测率为有两次及以上有效测试的组数除以总组数。</p><p>同组同时间的相同结果及失败项只计一次。有冲突则整组排除。缺字段、时间或结果无效的行会被跳过，可能影响首末次判定。请修正后重导。只导入同一批次、完整测试历史，避免把返修或跨版本测试混为一组。</p><p>轨迹筛选仅影响明细和导出。导出包含原始机器号，分享前请脱敏。用 Excel 导入时将机器号列设为文本，保留前导零。</p></details>
+<details><summary>如何核对统计口径</summary><p>全部工站以「机器号 × 工站」为单位。同一台机器经过两个工站算两组，不能当作整机直通率。首测与末测分别取每组最早和最晚的有效记录。复测率为有两次及以上有效测试的组数除以总组数。</p><p>同组同时间的相同结果及失败项只计一次。有冲突则整组排除。缺字段、时间或结果无效的行会被跳过，可能影响首末次判定。请修正后重导。只导入同一批次、完整测试历史，避免把返修或跨版本测试混为一组。</p><p>轨迹筛选仅影响明细和原始明细导出。汇总和对比只含计数、比率等统计值，仍需自行判断能否分享。异常导出覆盖整个文件，仅含行号、原因代号和关联行号。用 Excel 导入时将机器号列设为文本，保留前导零。</p></details>
 </div>
-<div class="end">YieldTrail　·　数据仅在当前页面内处理，不上传。关闭或刷新页面即清空。</div>
+<div class="end">YieldTrail　·　数据仅在当前页面内处理，不上传。本地查看前请确认有权使用数据。清空页面不会删除已下载的文件或系统剪贴板。</div>
 </main>
 <script>
 /*CORE*/
