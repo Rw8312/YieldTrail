@@ -159,3 +159,22 @@ test('preview recomputes overlap, identifies a synthetic baseline and masks reve
   assert.doesNotMatch(e.preview.textContent,/UT-101|InternalCode|2030|Optics|Line/);
   e.unpin.click();assert.doesNotMatch(e.preview.textContent,/虚构|两侧|批次对比/);
 });
+test('fixture drill-down, overlap switch, masking and clear',()=>{
+  const e=setup();
+  e.fixtureTitle.focus=e.traceTitle.focus=()=>{};
+  assert.equal(e.fixturePanel.hidden,true);
+  e.night.click();
+  const first=()=>e.fixtureRows.children[0].children;
+  assert.equal(first()[1].textContent,'Rig-3');
+  assert.equal(first()[2].children[0].textContent,'23 / 191');
+  first()[2].children[0].click();
+  assert.equal(e.body.children.length,23);
+  e.overlap.checked=true; e.overlap.onchange();
+  assert.equal(first()[2].children[0].textContent,'23 / 192');
+  assert.match(e.page.textContent,/768 组/);
+  e.reveal.checked=false; e.reveal.onchange();
+  assert.doesNotMatch(JSON.stringify(e.fixtureRows),/Rig-|Pressure drift|Seal/);
+  e.clear.click();
+  assert.equal(e.fixtureRows.children.length,0);
+  assert.equal(e.fixtureFault.children.length,0);
+});

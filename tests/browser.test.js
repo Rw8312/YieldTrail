@@ -16,6 +16,14 @@ function exercise(){
   try {
     expect(el('cards').innerText.includes('73.7%'),'demo');
     fits();
+    el('night').click();
+    expect(el('fixtureRows').innerText.includes('23 / 191'),'first fixture exposure');
+    el('fixtureRows').querySelector('button').click();
+    expect(el('body').children.length===23,'fixture drill-down');
+    el('reveal').click();
+    expect(!document.body.innerText.includes('Rig-3'),'fixture privacy');
+    fits();
+    el('clear').click();
     el('week').click();
     expect(el('trendRows').children.length===7,'trend chart');
     el('trendRows').children[3].click();
