@@ -1,12 +1,20 @@
 # YieldTrail
 
-**v0.3.0** · [中文使用方法](#中文说明) · MIT
+**Find the yield drops that retesting can hide.** Open a single HTML file, load a CSV or paste spreadsheet rows, and trace a change from a daily trend to the underlying attempts. All analysis runs locally.
 
-**Offline first-pass yield and retest analysis for manufacturing test logs.**
+[**Download the offline app**](https://github.com/wolsoug-ai/YieldTrail/releases/latest/download/YieldTrail.html) · [Read a sample report](example-report.md) · [中文使用说明](#中文说明) · [Tests](https://github.com/wolsoug-ai/YieldTrail/actions/workflows/test.yml) · [MIT](LICENSE)
 
-Download [YieldTrail.html](YieldTrail.html) and open it locally. No installation, server, external scripts or runtime packages. The interface is in Simplified Chinese. A Node.js CLI emits JSON summaries or CSV traces.
+![First-pass yield drops to 68% on day four in a synthetic seven-day example. Final yield after retests is 93.7% for the week.](preview.svg)
 
-[中文说明](#中文说明) · [Synthetic sample](examples/demo.csv) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+**Explore the numbers on GitHub.** Open the [sample report](example-report.md) and compare days 3 and 4. Both days have 50 pairs. First passes fell from 46 to 34, a 24 percentage point drop. Days 4 and 5 warrant review at the demonstration threshold. The data cannot tell us why.
+
+**v0.4.0** · Browser interface in Simplified Chinese · Reports in English and Chinese · Node.js CLI · Zero runtime packages
+
+## Generate a review offline
+
+Open **生成离线报告**, select English or Chinese, and check the preview. Download a static HTML report for printing or Markdown for a review. Only aggregate numbers and fixed text enter the report, even if the dashboard shows original identifiers. The selected station limits the scope. Trace searches and individual trend row selections do not. If a baseline is present, the comparison states how overlapping pairs were handled.
+
+The trend table displays up to eight recent periods. Review counts cover every observed period. Use the trend CSV for the complete series. Check for partial data, sensitive metrics and print headers before sharing.
 
 ## Find a change in one minute
 
@@ -72,6 +80,8 @@ Use Node.js 22 or 24. Run commands in the repository root.
 
 ~~~sh
 node cli.js examples/demo.csv
+node cli.js examples/demo.csv --html > review.html
+node cli.js examples/demo.csv --markdown > review.md
 node cli.js examples/demo.csv --trend > daily.csv
 node cli.js examples/demo.csv --hourly > hourly.csv
 node cli.js examples/demo.csv --summary > summary.csv
@@ -80,13 +90,18 @@ node cli.js batch-a.csv --compare batch-b.csv > comparison.csv
 node cli.js examples/demo.csv --csv > details.csv
 node --test
 node build.js
+node showcase.js
 ~~~
 
 Use a dash for stdin. Exit codes are 0 for clean data, 1 for a fatal error and 2 for a partial report with rejected rows or groups. The JSON output includes file-wide diagnostics and per-station counts. Rates are fractions or null for an empty denominator. CSV export includes identifiers, first and last events and the sequence of outcomes.
 
-Edit src/core.js for parsing and metrics, src/ui.js for interactions and src/shell.html for layout. Build regenerates the single HTML file from source and the synthetic CSV. No package install is needed. Browser smoke tests run when google-chrome is available, or set YIELDTRAIL_CHROME to a Chrome executable. They are required on GitHub Actions.
+The CLI writes reports in English. The browser also supports Chinese and includes the active comparison when available. Run `node showcase.js` to regenerate the example report and chart exclusively from the built-in synthetic week.
+
+Edit src/core.js for parsing and metrics, src/report.js for the aggregate report model, src/ui.js for interactions and src/shell.html for layout. Build regenerates the single HTML file from source and the synthetic CSV. No package install is needed. Browser smoke tests run when google-chrome is available, or set YIELDTRAIL_CHROME to a Chrome executable. They are required on GitHub Actions.
 
 ## 中文说明
+
+[下载离线版](https://github.com/wolsoug-ai/YieldTrail/releases/latest/download/YieldTrail.html)，用浏览器打开。展开「生成离线报告」可预览和下载中英文打印版或 Markdown。报告只含汇总统计，不包含工站名称、原始标识或日期。包含基准时，报告会写明重叠组处理方式。
 
 点击「七日示例」，查看第 4 天的 34 / 50 和后续恢复。按首测时间分组，跨日复测仍归入首测日。目标值和最少组数可修改。趋势导出仅含时段序号和统计量。调整工站、时间粒度或阈值会取消时段筛选。
 
@@ -102,8 +117,10 @@ Edit src/core.js for parsing and metrics, src/ui.js for interactions and src/she
 
 ## Possible next contributions
 
-- Add a printable summary that never includes trace identifiers.
+- Improve keyboard navigation for the trend chart.
 - Add more synthetic examples for multilingual spreadsheet exports.
-- Improve keyboard navigation for long traces.
+- Add an English dashboard translation with matching browser tests.
+
+If YieldTrail helped you spot a problem, a star helps others find the project. For bugs, share a minimal **synthetic** example and expected counts in [Issues](https://github.com/wolsoug-ai/YieldTrail/issues).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for test and release guidance.

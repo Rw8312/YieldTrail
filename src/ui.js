@@ -51,6 +51,7 @@ function discardMapping(){
   for(const field of Object.keys(fields)) $('map-'+field).replaceChildren();
 }
 function dropCurrent(){
+  $('preview').textContent=''; $('brief').open=false;
   buckets=[]; resetFocus(); $('trendRows').replaceChildren(); $('trendMsg').textContent=''; $('binRange').textContent='';
   report=null; scope=[]; filtered=[]; comparison=null; stations=[]; aliases={};
   $('panel').hidden=true; $('query').value=''; $('reveal').checked=false;
@@ -90,7 +91,7 @@ function load(data,name,demo=false,mapping=null) {
     problem((messages[key]||'解析失败')+' '+(fields[detail]||detail||'')); return;
   }
   currentId++;
-  report=next;
+  report=next; report.synthetic=demo;
   $('reveal').checked=demo;
   $('overlap').checked=false;
   $('raw').value=''; $('err').hidden=true; $('panel').hidden=false;
@@ -222,18 +223,18 @@ $('reveal').onchange=()=>{
 };
 $('pin').onclick=()=>{
   if(!report?.units.length || baseline) return;
-  baseline={id:currentId,units:YieldTrail.snapshot(report.units),warnings:report.warnings.length};
-  drawComparison();
+  baseline={id:currentId,synthetic:report.synthetic,units:YieldTrail.snapshot(report.units),warnings:report.warnings.length};
+  drawComparison(); refreshBrief();
 };
-$('overlap').onchange=drawComparison;
+$('overlap').onchange=()=>{drawComparison();refreshBrief();};
 $('unpin').onclick=()=>{
   const station=selectedStation();
   baseline=null; $('source').textContent=$('source').textContent.replace(/^当前 B · /,'');
   prepareAliases(); redrawStations(station); render();
 };
-function save(text,name) {
-  const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
-  const a=make('a'); a.href=url; a.download='YieldTrail-'+name+'.csv'; a.click();
+function save(text,name,ext='csv',mime='text/csv') {
+  const url=URL.createObjectURL(new Blob([text],{type:mime+';charset=utf-8'}));
+  const a=make('a'); a.href=url; a.download='YieldTrail-'+name+'.'+ext; a.click();
   setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 $('export').onclick=()=>{
@@ -245,6 +246,7 @@ $('audit').onclick=()=>save(YieldTrail.auditCSV(report),'audit');
 $('exportDiff').onclick=()=>{if(comparison) save(YieldTrail.comparisonCSV(comparison),'comparison');};
 $('clear').onclick=()=>{
   version++; baseline=null; discardMapping(); dropCurrent();
+  $('goal').value='90'; $('minimum').value='30'; $('period').value='day';
   $('raw').value=''; $('file').value=''; $('manual').checked=false; $('overlap').checked=false;
   $('err').hidden=true; $('paste').open=false; $('compare').hidden=true;
   for(const id of ['quality','source','compareText','compareHelp','insight','paretoNote','page','err']) $(id).textContent='';
@@ -269,20 +271,6 @@ $('file').onchange=async()=>{
     if(id===version) load(text,'本地文件');
   } catch {if(id===version) problem('读取失败。请另存为 UTF-8 CSV，或直接从 Excel 粘贴。');}
 };
-// Deterministic fixtures for the walkthrough and report examples.
-function weekDemo() {
-  const rows=['sn,station,time,result,failure'];
-  [47,48,46,34,39,47,49].forEach((passes,i)=>{
-    const day='2030-06-0'+(i+1);
-    for(let n=0;n<50;n++) {
-      const prefix=['Sample-'+i+'-'+n,'Demo',day].join(',');
-      const fail=n>=passes;
-      rows.push(prefix+' 08:'+String(n).padStart(2,'0')+(fail?',FAIL,'+(n%3?'Blue':'Amber'):',PASS,'));
-      if(fail && n%2===0) rows.push(prefix+' 09:'+String(n).padStart(2,'0')+',PASS,');
-    }
-  });
-  return rows.join('\n');
-}
 const flags={small:'样本少',alert:'需排查',watch:'待观察',met:'达到目标'};
 let buckets=[], focusGroup=null;
 function trendOptions(){
@@ -309,6 +297,7 @@ function drawTrends(){
     buckets.length+' 个有数据的时段 · '+buckets.filter(b=>b.flag==='alert').length+' 个需排查 · '+
     buckets.filter(b=>b.flag==='small').length+' 个样本不足';
   if(opts) drawBins(opts);
+  refreshBrief();
 }
 function drawBins(opts){
   const box=$('trendRows');
@@ -356,7 +345,32 @@ $('trendCSV').onclick=()=>{if(buckets.length) save(YieldTrail.trendCSV(scope,tre
 $('week').onclick=()=>{
   if((baseline||pending) && !confirm('载入示例会清除当前数据和基准。继续吗？')) return;
   $('clear').click();
-  load(weekDemo(),'七日示例 · 虚构样例',true);
+  load(Reports.weekDemo(),'七日示例 · 虚构样例',true);
+};
+function reportModel(){
+  const opts=trendOptions();
+  if(!report || !scope.length || !opts) return null;
+  return Reports.build(scope,{...opts,comparison,single:Boolean(selectedStation()),
+    synthetic:report.synthetic,syntheticBase:comparison&&baseline.synthetic,
+    warnings:report.warnings.length,baseWarnings:comparison?baseline.warnings:0,
+    english:$('language').value==='en'});
+}
+function refreshBrief(){
+  $('preview').textContent='';
+  if(!$('brief').open) return;
+  const model=reportModel();
+  $('saveHtml').disabled=$('saveMd').disabled=!model;
+  $('preview').textContent=model?Reports.markdown(model):'请检查趋势参数和有效组数。';
+}
+$('brief').ontoggle=refreshBrief;
+$('language').onchange=refreshBrief;
+$('saveMd').onclick=()=>{
+  const model=reportModel();
+  if(model) save(Reports.markdown(model),'report','md','text/markdown');
+};
+$('saveHtml').onclick=()=>{
+  const model=reportModel();
+  if(model) save(Reports.html(model),'report','html','text/html');
 };
 $('minimum').value='30'; $('goal').value='90';
 $('demo').click();

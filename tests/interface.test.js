@@ -131,3 +131,31 @@ test('hourly trend pages have no gaps and mask calendar labels',()=>{
   e.reveal.checked=true;e.reveal.onchange();
   assert.equal(labels()[0],'2030-01-03 12:00');
 });
+
+test('brief preview respects station scope, ignores trace filters and clears stale input',()=>{
+  const e=setup();
+  e.brief.open=true; e.brief.ontoggle();
+  assert.match(e.preview.textContent,/虚构/);
+  e.station.value='Optics';e.station.onchange();
+  e.filter.selectedIndex=2;e.filter.onchange();
+  assert.match(e.preview.textContent,/7 \/ 10/);
+  assert.doesNotMatch(e.preview.textContent,/Optics|UT-1|Alignment/);
+  e.language.value='en';e.language.onchange();
+  assert.match(e.preview.textContent,/First-pass yield/);
+  e.minimum.value='-1';e.minimum.oninput();
+  assert.equal(e.saveHtml.disabled,true);
+  e.clear.click();assert.equal(e.preview.textContent,'');
+});
+test('preview recomputes overlap, identifies a synthetic baseline and masks revealed imports',()=>{
+  const e=setup(); e.pin.click();
+  e.raw.value='sn,station,time,result,failure\nUT-101,Optics,2030-05-01 00:00,F,InternalCode\nB,Line,2030-05-01 09:03,P,';
+  e.run.click();e.brief.open=true;e.brief.ontoggle();
+  e.reveal.checked=true;e.reveal.onchange();
+  assert.match(e.preview.textContent,/虚构/);
+  assert.match(e.preview.textContent,/两侧剔除/);
+  assert.match(e.preview.textContent,/18 \| 1 \| -17/);
+  e.overlap.checked=true; e.overlap.onchange();
+  assert.match(e.preview.textContent,/19 \| 2 \| -17/);
+  assert.doesNotMatch(e.preview.textContent,/UT-101|InternalCode|2030|Optics|Line/);
+  e.unpin.click();assert.doesNotMatch(e.preview.textContent,/虚构|两侧|批次对比/);
+});
