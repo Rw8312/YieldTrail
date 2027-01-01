@@ -2,6 +2,11 @@
 
 [Stable releases and downloads](https://github.com/Rw8312/YieldTrail/releases) · [Example index](examples/README.md)
 
+## Unreleased
+
+- The CLI now rejects invalid UTF-8 in files and stdin, matching browser file imports. Previously, invalid bytes in different identifiers could decode to the same text and create a false retest. The CLI names the affected input (A or B), exits with code 1 and emits no report. Valid UTF-8 and existing output formats remain supported. [Reproduction tests](cli.test.js) · [Input guide](GUIDE.md#input-contract)
+- 命令行遇到无效 UTF-8 时停止统计，提示需重新导出的批次，避免机器号误合并。
+
 ## 1.0.0-rc.2
 
 Candidate build. [Download the current checkout](YieldTrail.html) using GitHub’s **Download raw file** button or see [stable releases](https://github.com/Rw8312/YieldTrail/releases).

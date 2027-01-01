@@ -59,6 +59,8 @@ In the [small example](examples/demo.csv), 14 of 19 station-unit pairs pass on t
 
 Provide one row per completed attempt in a single production batch and time zone. Use a UTF-8 CSV, semicolon-separated file or a tab-separated paste from a spreadsheet. Include a header. Keep IDs as text. Whitespace at the ends of fields is trimmed.
 
+File imports and CLI input accept UTF-8 with or without a byte order mark. The CLI rejects malformed byte sequences before grouping, writes no report and exits with code 1. In a comparison, A is the first input and B follows `--compare`. Re-export the affected file from the original source. Copying already corrupted text into a new file cannot restore a lost identifier.
+
 ~~~csv
 sn,station,time,result,failure
 0007,Optics,2026-04-01 08:03:00,FAIL,Alignment
@@ -127,4 +129,4 @@ Edit src/core.js for parsing and metrics, src/report.js for the aggregate report
 6. 导入后默认使用代号，时间隐藏。需要核对时再打开「显示原始标识和时间」。导出原始明细前会再次确认。操作完成点「清空数据」，并自行处理系统剪贴板和下载文件。
 7. 全站数字以机器号和工站的组合为分母。跨批次、返修、多版本数据请先拆分。多行测试子项需要先聚合成每次测试一行。
 
-页面文件导入上限为 12 MiB。原始数据只保留在页面内存中。明细导出保留机器号，公式样式的文本会加单引号。导出汇总和批次对比不含原始标识，分享统计结果前仍请确认内容符合要求。电子表格仍可能自动改变长数字和前导零，导入时请将标识列设为文本。请勿将真实生产数据上传到公开仓库或问题区。
+页面文件导入上限为 12 MiB。若文件编码无效，命令行会指出 A 或 B 批，退出码为 1，不输出统计。请从原始记录重新导出 UTF-8，避免不同机器号被误合并。原始数据只保留在页面内存中。明细导出保留机器号，公式样式的文本会加单引号。导出汇总和批次对比不含原始标识，分享统计结果前仍请确认内容符合要求。电子表格仍可能自动改变长数字和前导零，导入时请将标识列设为文本。请勿将真实生产数据上传到公开仓库或问题区。

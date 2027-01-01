@@ -4,7 +4,18 @@ const fs=require('node:fs');
 const yt=require('./src/core.js');
 const brief=require('./src/report.js');
 const [input,format,other,extra]=process.argv.slice(2);
-const readFile=name=>yt.analyze(fs.readFileSync(name==='-'?0:name,'utf8'));
+function readFile(name,batch) {
+  const bytes=fs.readFileSync(name==='-'?0:name);
+  // Match browser imports. Lossy decoding can merge otherwise distinct IDs.
+  let text;
+  try {
+    text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  } catch(err) {
+    if(err.code!=='ERR_ENCODING_INVALID_ENCODED_DATA') throw err;
+    throw Error('Invalid UTF-8 ('+batch+'). Re-export the source file as UTF-8.');
+  }
+  return yt.analyze(text);
+}
 const compare=format==='--compare';
 if(!input || ![undefined,'--csv','--fixtures','--summary','--audit','--compare','--trend','--hourly','--html','--markdown'].includes(format) ||
     extra || compare!==Boolean(other) || (compare && input==='-' && other==='-')) {
@@ -12,9 +23,9 @@ if(!input || ![undefined,'--csv','--fixtures','--summary','--audit','--compare',
   process.exitCode=1;
 } else {
   try {
-    const report=readFile(input);
+    const report=readFile(input,'A');
     const {units,duplicateLines,...audit}=report;
-    const second=compare?readFile(other):null;
+    const second=compare?readFile(other,'B'):null;
     if(compare) process.stdout.write(yt.comparisonCSV(yt.compare(units,second.units)));
     else if(format==='--html'||format==='--markdown'){
       const model=brief.build(units,{english:true,warnings:report.warnings.length});
