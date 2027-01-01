@@ -8,7 +8,7 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {spawnSync}=require('node:child_process');
 
-function exercise(){
+async function exercise(){
   const el=id=>document.getElementById(id);
   const expect=(ok,what)=>{if(!ok) throw new Error(what);};
   const fits=()=>expect(document.documentElement.scrollWidth<=innerWidth,'viewport overflow');
@@ -18,6 +18,7 @@ function exercise(){
     fits();
     el('night').click();
     expect(el('fixtureRows').innerText.includes('23 / 191'),'first fixture exposure');
+    expect(el('diff').innerText.includes('+26'),'extra attempts');
     el('fixtureRows').querySelector('button').click();
     expect(el('body').children.length===23,'fixture drill-down');
     el('reveal').click();
@@ -61,6 +62,20 @@ function exercise(){
     expect(el('cards').innerText.includes('100.0%') && el('mapper').hidden,'mapped');
     el('clear').click();
     expect(el('panel').hidden&&!el('raw').value&&!el('body').children.length,'clear');
+    const transfer=new DataTransfer();
+    transfer.items.add(new File([header+'LocalItem,FileStation,2030-01-01 12:00,P,'], 'example.csv'));
+    el('file').files=transfer.files;
+    await el('file').onchange();
+    expect(el('body').innerText.includes('U001'),'file import');
+    el('query').value='missing';
+    el('query').dispatchEvent(new Event('input'));
+    expect(el('body').children.length===0,'empty search');
+    let saved;
+    const original=HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click=function(){saved=[this.download,this.href];};
+    try { el('summary').click(); } finally { HTMLAnchorElement.prototype.click=original; }
+    expect(saved?.[0]==='YieldTrail-summary.csv'&&saved[1].startsWith('blob:'),'summary download');
+    fits();
     document.body.textContent='YT_BROWSER_OK';
   } catch(err) { document.body.textContent='YT_BROWSER_FAILED '+err.message; }
 }
@@ -88,7 +103,7 @@ for(const width of [390,1280]) test('Chrome offline interaction at '+width+'px',
       const html=fs.readFileSync('YieldTrail.html','utf8');
       fs.writeFileSync(target,instrument(html));
       const result=spawnSync(chrome,['--headless','--disable-gpu','--no-first-run','--disable-background-networking',
-        '--user-data-dir='+path.join(dir,'profile'),'--window-size='+width+',900','--dump-dom',pathToFileURL(target).href],
+        '--user-data-dir='+path.join(dir,'profile'),'--window-size='+width+',900','--virtual-time-budget=5000','--dump-dom',pathToFileURL(target).href],
         {timeout:30000,encoding:'utf8'});
       assert.equal(result.status,0,result.stderr.slice(-800));
       assert.ok(/<body>\s*YT_BROWSER_OK\s*<\/body>/.test(result.stdout),result.stdout.slice(-350));

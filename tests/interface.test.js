@@ -12,11 +12,11 @@ class Element {
   replaceChildren(...nodes){ this.children=nodes; this.value=''; }
   click(){ this.onclick?.(); }
 }
-function setup(){
+function setup(confirm=()=>true){
   const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],new Element()]));
   const document={getElementById:id=>elements[id],createElement:()=>new Element()};
   vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],
-    {document,Option:class{},TextDecoder,Blob,URL,setTimeout});
+    {document,confirm,Option:class{},TextDecoder,Blob,URL,setTimeout});
   return elements;
 }
 test('standalone app loads demo and filters without changing yield',()=>{
@@ -177,4 +177,39 @@ test('fixture drill-down, overlap switch, masking and clear',()=>{
   e.clear.click();
   assert.equal(e.fixtureRows.children.length,0);
   assert.equal(e.fixtureFault.children.length,0);
+});
+
+test('all example switches preserve imported and unsubmitted data on cancel',()=>{
+  for(const action of ['demo','week','night']){
+    let calls=0;
+    const e=setup(()=>{calls++;return false;});
+    e.raw.value='draft';
+    e[action].click();
+    assert.equal(e.raw.value,'draft');
+    e.raw.value='sn,station,time,result\nItem,Bench,2030-01-01 10:10,P';
+    e.run.click(); e[action].click();
+    assert.equal(e.body.children.length,1);
+    assert.equal(e.reveal.checked,false);
+    assert.equal(calls,2);
+  }
+});
+test('extra attempts use eligible pairs in the comparison and bilingual reports',()=>{
+  const e=setup();
+  e.fixtureTitle.focus=()=>{};
+  e.night.click();
+  const values=()=>e.diff.children.at(-1).children.map(c=>c.textContent);
+  assert.deepEqual(values(),['额外测试次数',24,50,'+26']);
+  e.brief.open=true; e.brief.ontoggle();
+  assert.match(e.preview.textContent,/额外测试次数 \| 24 \| 50 \| 26/);
+  e.language.value='en'; e.language.onchange();
+  assert.match(e.preview.textContent,/Extra attempts \| 24 \| 50 \| 26/);
+  e.clear.click();
+  const header='sn,station,time,result\n';
+  e.raw.value=header+'X,S,2030-01-01 01:00,F\nX,S,2030-01-01 02:00,P';
+  e.run.click(); e.pin.click();
+  e.raw.value=header+'X,S,2030-01-02 01:00,P';
+  e.run.click();
+  assert.deepEqual(values(),['额外测试次数',0,0,'0']);
+  e.overlap.checked=true; e.overlap.onchange();
+  assert.deepEqual(values(),['额外测试次数',1,0,'-1']);
 });
