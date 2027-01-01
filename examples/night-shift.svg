@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 364" width="1040" height="364" role="img" aria-labelledby="title desc">
+  <title id="title">Synthetic night shifts · Extra attempts and first-test pressure drift</title>
+  <desc id="desc">Extra attempts rose from 24 to 50. The two bars share a 0 to 15 percent scale.</desc>
+  <rect width="1040" height="364" rx="22" fill="#0b3039"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#fff">
+    <text x="40" y="54" fill="#8ee6d3" font-size="16" font-weight="700" letter-spacing="2">SYNTHETIC SHIFTS</text>
+    <text x="40" y="114" font-size="24">Extra attempts</text>
+    <text x="36" y="185" font-size="66" font-weight="700" fill="#83ecd2">24 → 50</text>
+    <text x="40" y="243" font-size="19">Final yield</text>
+    <text x="40" y="281" font-size="25" font-weight="700">99.51% → 99.35%</text>
+    <text x="40" y="327" fill="#b4d2d4" font-size="16">4 shared pairs excluded per shift</text>
+    <rect x="398" y="20" width="622" height="324" fill="#f5fbfa" rx="16"/>
+    <g fill="#103840">
+      <text x="446" y="72" font-size="25" font-weight="700">Shift B · First-test pressure drift</text>
+
+  <text x="446" y="134" font-size="21" font-weight="600">Rig-3</text>
+  <text x="728" y="134" font-size="20" text-anchor="end">23 / 191</text>
+  <text x="970" y="134" font-size="24" font-weight="700" text-anchor="end">12.04%</text>
+  <rect x="446" y="149" width="524" height="15" rx="7" fill="#dbe8e8"/>
+  <rect x="446" y="149" width="420.6631762652705" height="15" rx="7" fill="#bf552a"/>
+
+  <text x="446" y="225" font-size="21" font-weight="600">Other rigs</text>
+  <text x="728" y="225" font-size="20" text-anchor="end">6 / 573</text>
+  <text x="970" y="225" font-size="24" font-weight="700" text-anchor="end">1.05%</text>
+  <rect x="446" y="240" width="524" height="15" rx="7" fill="#dbe8e8"/>
+  <rect x="446" y="240" width="36.57940663176266" height="15" rx="7" fill="#00796c"/>
+      <text x="446" y="300" fill="#496669" font-size="16">0%</text>
+      <text x="970" y="300" fill="#496669" font-size="16" text-anchor="end">15%</text>
+    </g>
+  </g>
+</svg>
