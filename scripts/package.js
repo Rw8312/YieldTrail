@@ -22,6 +22,8 @@ try {
       'YieldTrail '+version+' | Synthetic data only',
       'Open YieldTrail.html offline. Choose 夜班对比, then select 23 / 191.',
       '打开 YieldTrail.html，点「夜班对比」，再点 23 / 191。内置数据均为虚构。',
+      'Choose 跨日复测 and select SIM-B0243 to follow a retry across midnight.',
+      '选「跨日复测」，点 SIM-B0243 即可核对两次测试。按 Esc 或点「返回轨迹」退出详情。',
       'The dashboard also includes the small batch and seven-day examples.',
       'demo.csv contains the small batch. example-report.md covers seven days.',
       'To compare manually, import shift-a.csv, pin A and import shift-b.csv.',
