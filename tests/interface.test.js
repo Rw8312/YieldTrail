@@ -10,7 +10,8 @@ class Element {
   append(...nodes){ this.children.push(...nodes); }
   add(option){ this.append(option); }
   replaceChildren(...nodes){ this.children=nodes; this.value=''; }
-  click(){ this.onclick?.(); }
+  click(){ if(!this.disabled) this.onclick?.(); }
+  focus(){ this.focused=true; }
 }
 function setup(confirm=()=>true){
   const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(m=>[m[1],new Element()]));
@@ -53,7 +54,8 @@ test('file reader, pagination and literal rendering of untrusted text',async()=>
   assert.equal(e.source.textContent.includes('test.csv'),false);
   e.reveal.checked=true; e.reveal.onchange();
   assert.equal(e.body.children[0].children[3].textContent,'<b>text</b>');
-  e.next.click();
+  assert.equal(e.next.disabled,true);
+  assert.match(e.page.textContent,/第 2 \/ 2/);
   e.prev.click(); assert.equal(e.prev.disabled,true);
 });
 test('custom column order, ambiguous names and one-to-one validation',()=>{
@@ -66,7 +68,7 @@ test('custom column order, ambiguous names and one-to-one validation',()=>{
   assert.match(e.mappingNote.textContent,/重复/);
   e['map-failure'].value='-1'; e.applyMap.click();
   assert.equal(e.mapper.hidden,true); assert.equal(e.body.children.length,1);
-  assert.equal(e.body.children[0].children[0].textContent,'U001');
+  assert.equal(e.body.children[0].children[0].children[0].textContent,'U001');
   assert.equal(e['map-unit'].children.length,0);
 });
 test('sensitive labels are hidden on import, reveal is reversible, and clear discards data',()=>{
@@ -129,7 +131,8 @@ test('hourly trend pages have no gaps and mask calendar labels',()=>{
   e.binBack.click();assert.equal(labels()[0],'#1');
   e.binNext.click();assert.equal(labels().at(-1),'#60');
   e.reveal.checked=true;e.reveal.onchange();
-  assert.equal(labels()[0],'2030-01-03 12:00');
+  assert.equal(labels()[0],'2030-01-02 06:00');
+  e.binNext.click(); assert.equal(labels()[0],'2030-01-03 12:00');
 });
 
 test('brief preview respects station scope, ignores trace filters and clears stale input',()=>{
@@ -212,4 +215,91 @@ test('extra attempts use eligible pairs in the comparison and bilingual reports'
   assert.deepEqual(values(),['额外测试次数',0,0,'0']);
   e.overlap.checked=true; e.overlap.onchange();
   assert.deepEqual(values(),['额外测试次数',1,0,'-1']);
+});
+
+const firstUnit=e=>e.body.children[0].children[0].children[0];
+test('night shift retains the pressure drift cohort and six overnight pairs across privacy changes',()=>{
+  const e=setup();
+  e.night.click();
+  const fault=e.fixtureFault.value;
+  e.fixtureRows.children[0].children[2].children[0].click();
+  e.filter.selectedIndex=5; e.filter.onchange();
+  assert.equal(e.body.children.length,6);
+  assert.equal(firstUnit(e).textContent,'SIM-B0243');
+  firstUnit(e).click();
+  assert.equal(e.attempts.children.length,2);
+  assert.match(JSON.stringify(e.attempts),/23:39:58.*第 131 行.*00:00:58.*第 560 行/);
+  e.query.value='SIM-B0243'; e.query.oninput();
+  assert.equal(e.body.children.length,1);
+  assert.equal(e.timeline.hidden,true);
+  e.reveal.checked=false; e.reveal.onchange();
+  assert.equal(e.query.value,'');
+  assert.equal(e.fixtureFault.value,fault);
+  assert.equal(e.body.children.length,6);
+  assert.equal(e.filter.selectedIndex,5);
+  firstUnit(e).click();
+  assert.match(e.timelineNote.textContent,/跨日复测/);
+  assert.doesNotMatch(JSON.stringify([e.attempts,e.timelineTitle,e.traceTitle,e.body]),/SIM-|2031|Seal|Rig-|Pressure drift/);
+  assert.match(e.traceTitle.textContent,/S001 \/ T003/);
+  e.reveal.checked=true; e.reveal.onchange();
+  assert.match(e.traceTitle.textContent,/Seal \/ Rig-3/);
+  assert.equal(e.attempts.children.length,0);
+  assert.equal(e.body.children.length,6);
+  e.filter.selectedIndex=0; e.filter.onchange();
+  assert.equal(e.body.children.length,23);
+});
+test('masked fixture changes distinguish retry-only codes and ambiguous assignments',()=>{
+  const e=setup();
+  e.raw.value=['sn,station,time,result,failure,fixture',
+    'X,Desk,2030-01-01 12:12,P,,Later',
+    'X,Desk,2030-01-01 12:00,F,Issue,First',
+    'Y,Desk,2030-01-01 12:01,P,,Other',
+    'Z,Desk,2030-01-01 13:00,F,Problem,Left',
+    'Z,Desk,2030-01-01 13:00,F,Problem,Right',
+    'Z,Desk,2030-01-01 13:10,P,,Other'].join('\n');
+  e.run.click();
+  e.filter.selectedIndex=6; e.filter.onchange();
+  assert.equal(e.body.children.length,1);
+  const opener=firstUnit(e);
+  opener.click();
+  const text=JSON.stringify(e.attempts);
+  assert.match(text,/FAIL.*第 3 行.*T001.*PASS.*第 2 行.*T003/);
+  assert.doesNotMatch(text,/Later|Desk|Issue|First|2030/);
+  assert.match(e.timelineNote.textContent,/换治具复测/);
+  e.timeline.onkeydown({key:'Escape'});
+  assert.equal(opener.focused,true);
+  assert.equal(opener.ariaExpanded,'false');
+  assert.equal(e.timeline.hidden,true);
+  e.filter.selectedIndex=0;e.filter.onchange();
+  e.body.children[2].children[0].children[0].click();
+  assert.match(JSON.stringify(e.attempts),/治具冲突/);
+  assert.doesNotMatch(e.timelineNote.textContent,/换治具/);
+  e.clear.click();
+  assert.equal(e.timelineTitle.textContent,'');
+  assert.equal(e.attempts.children.length,0);
+});
+test('trend heading remasks and keeps drill-down, new import clears the old timeline',()=>{
+  const e=setup();
+  e.week.click();e.trendRows.children[3].click();
+  firstUnit(e).click();
+  e.reveal.checked=false;e.reveal.onchange();
+  assert.match(e.traceTitle.textContent,/#4$/);
+  assert.match(e.page.textContent,/50 组/);
+  assert.equal(e.timeline.hidden,true);
+  firstUnit(e).click();
+  e.raw.value='sn,station,time,result\nNew,S,2031-05-01 09:00,P';
+  e.run.click();
+  assert.equal(e.clearFocus.hidden,true);
+  assert.equal(e.timeline.hidden,true);
+  assert.equal(e.attempts.children.length,0);
+  assert.equal(e.body.children.length,1);
+});
+test('overnight filter handles mixed timestamp spellings and multiple calendar days',()=>{
+  const e=setup();
+  e.raw.value=['sn,station,time,result','X,S,2031/2/1 08:00,F','X,S,2031-02-01 09:00,P',
+    'Y,S,2031-02-02 00:01,F','Y,S,2031-02-05 00:01,P'].join('\n');
+  e.run.click();e.filter.selectedIndex=5;e.filter.onchange();
+  assert.equal(e.body.children.length,1);
+  assert.equal(firstUnit(e).textContent,'U002');
+  assert.equal(e.cards.children[0].children[1].textContent,2);
 });

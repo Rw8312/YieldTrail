@@ -38,7 +38,11 @@ test('documentation entry points resolve in the checkout',()=>{
       const [file,anchor] = link.split('#');
       const target = file ? path.join(path.dirname(doc),file) : doc;
       assert.ok(fs.existsSync(target),doc+' -> '+target);
-      if (anchor) assert.ok(read(target).split('\n').includes('## '+anchor),anchor);
+      if (anchor) {
+        const headings=read(target).split('\n').filter(l=>l.startsWith('## '))
+          .map(l=>l.slice(3).toLowerCase().replace(/ +/g,'-'));
+        assert.ok(headings.includes(anchor),anchor);
+      }
     }
   }
 });
