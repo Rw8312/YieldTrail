@@ -7,4 +7,4 @@ const html=read('src/shell.html')
   .replace('/*REPORT*/',()=>read('src/report.js'))
   .replace('/*DEMO*/',()=>JSON.stringify(read('examples/demo.csv')).replace(/</g,'\\u003c'))
   .replace('/*UI*/',()=>read('src/ui.js'));
-fs.writeFileSync('YieldTrail.html',html);
+require('./scripts/artifact.js')('YieldTrail.html',html);

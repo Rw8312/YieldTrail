@@ -1,0 +1,30 @@
+# YieldTrail version notes
+
+[Stable releases and downloads](https://github.com/Rw8312/YieldTrail/releases) · [Example index](examples/README.md)
+
+## 1.0.0-rc.1
+
+Candidate build from this checkout. Use the releases page above to identify the latest published version.
+
+- Compare extra attempts alongside retest rates on the dashboard and in bilingual comparison reports. Each additional attempt counts once, even if a pair was already retested.
+- Review the [night-shift case](NIGHT-SHIFT.md) from the dashboard or run `node examples/run.js`. The chart and command use the same generated shifts.
+- Switching to any built-in example asks before discarding imported records or a paste draft.
+- Existing CSV inputs, grouping rules, CLI flags, exit codes and exported CSV columns remain compatible with 0.5.0. Comparison reports gain one row. Consumers should select metrics by name.
+
+**中文**　批次对比和双语报告新增「额外测试次数」。每组首次以后的测试逐次计数。原有 CSV 格式和分组规则保持不变。所有案例均为虚构数据。
+
+## [0.5.0](https://github.com/Rw8312/YieldTrail/releases/tag/v0.5.0)
+
+First-test fixture attribution, coded fixture exports and the night-shift investigation. [Download the original offline kit](https://github.com/Rw8312/YieldTrail/releases/download/v0.5.0/YieldTrail-0.5.0-offline.zip).
+
+## [0.4.0](https://github.com/Rw8312/YieldTrail/releases/tag/v0.4.0)
+
+Printable HTML, Markdown reviews and the reproducible seven-day example.
+
+## [0.3.0](https://github.com/Rw8312/YieldTrail/releases/tag/v0.3.0)
+
+Hourly and daily first-attempt cohorts, Wilson intervals and trend drill-down.
+
+## [0.2.0](https://github.com/Rw8312/YieldTrail/releases/tag/v0.2.0)
+
+Masked imports, column mapping and comparisons with shared-pair exclusions.

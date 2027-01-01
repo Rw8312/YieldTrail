@@ -6,18 +6,25 @@ Two night shifts tested the same recipe on four fixtures. Both finished above 99
 
 ## Reproduce the handover
 
+For a quick check, open [YieldTrail.html](YieldTrail.html) from your local checkout, select **夜班对比** and click **23 / 191**. Or run `node examples/run.js` for a text summary. The [example index](examples/README.md) explains how the dashboard and CLI scopes differ.
+
 Run these commands from the repository root with Node.js 22 or 24. Pick unused output names. The generator reads no external data.
 
 ~~~sh
 node night-shift.js a > shift-a.csv
 node night-shift.js raw > shift-b-raw.csv
 node night-shift.js b > shift-b-verified.csv
-node cli.js shift-b-raw.csv --audit
 node cli.js shift-a.csv --compare shift-b-verified.csv
 node night-shift.js
 ~~~
 
-The audit command exits with **2** by design. Run the final commands separately if your shell stops on error. The revised export comes from the synthetic source of truth. YieldTrail does not guess missing values or choose the more favorable outcome.
+Inspect the damaged export separately. This command exits with **2** by design.
+
+~~~sh
+node cli.js shift-b-raw.csv --audit
+~~~
+
+The revised export comes from the synthetic source of truth. YieldTrail does not guess missing values or choose the more favorable outcome.
 
 ### 1. Reconcile the export before comparing yields
 

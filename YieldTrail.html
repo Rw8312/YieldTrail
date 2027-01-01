@@ -70,12 +70,13 @@ input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;vertical-al
 #brief .row{margin-top:14px}#preview{padding:12px;max-height:315px;overflow:auto;border-radius:10px;background:#f2f6f8;font:13px/1.6 monospace}
 #brief summary{color:#006657}
 #fixturePanel{margin:14px 0;border-left:4px solid #007967}#fixturePanel .scroll{max-height:380px}#fixturePanel .minor{color:#007362;text-decoration:underline;padding:4px}#fixtureFault{max-width:min(240px,100%)}
+@media(max-width:440px){nav{height:auto;padding:12px 0;gap:6px}nav small{order:3;width:100%}}
 </style>
 </head>
 <body>
-<header><nav><b class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#77ead1"/><path d="M6 21h5l4-11 4 13 3-9h4" stroke="#102e38" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>YieldTrail</b><small>●　离线运行　 /　 v0.5.0</small><button id="clear">清空数据</button></nav></header>
+<header><nav><b class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#77ead1"/><path d="M6 21h5l4-11 4 13 3-9h4" stroke="#102e38" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>YieldTrail</b><small>离线 · v1.0.0-rc.1</small><button id="clear">清空数据</button></nav></header>
 <main>
-<div class="row top"><div><div id="tag">YIELD ANALYSIS</div><h1>测试良率与复测分析</h1><p>追踪每台机器的首测、复测和末测结果。</p></div>
+<div class="row top"><div><div id="tag">YIELD ANALYSIS</div><h1>测试良率与复测分析</h1><p>从「夜班对比」开始，点 23 / 191 查看虚构的首测失败轨迹。</p></div>
 <div class="row compact"><button id="night">夜班对比</button><button id="week">七日示例</button><button id="demo">恢复示例</button><button id="upload" class="primary">导入 CSV / TSV</button><input id="file" hidden type="file" accept=".csv,.tsv,.txt"></div></div>
 <details id="paste"><summary>从 Excel 粘贴数据或查看列格式</summary>
 <p>复制包含表头的整块数据。每行代表一次完整的工站测试，失败项可留空。请使用同一时区。支持 UTF-8 文件。</p>
@@ -286,6 +287,10 @@ const YieldTrail = (() => {
     const {pareto,...counts}=summarize(units);
     return counts;
   }
+  // Multiple retries on the same pair count separately here.
+  function extraAttempts(summary) {
+    return summary.attempts-summary.total;
+  }
   function compare(a,b,includeOverlap=false) {
     const key=u=>JSON.stringify([u.station,u.unit]);
     const left=new Set(a.map(key));
@@ -401,7 +406,7 @@ const YieldTrail = (() => {
     return table([['station_code','fixture_code','first_failure_code','pairs','first_failures','rate','low95','high95','changed_fixture','conflicting_first_fixture'],
       ...rows.map(r=>[r.stationCode,r.fixtureCode,r.faultCode,r.total,r.hits.length,r.rate,r.low,r.high,r.moved,r.conflicts])]);
   }
-  return {fixtureSummary,fixtureCSV,wilson,trends,trendCSV,inspect,analyze,summarize,toCSV,timeKey,compare,snapshot,summaryCSV,comparisonCSV,auditCSV};
+  return {extraAttempts,fixtureSummary,fixtureCSV,wilson,trends,trendCSV,inspect,analyze,summarize,toCSV,timeKey,compare,snapshot,summaryCSV,comparisonCSV,auditCSV};
 })();
 if(typeof module!=='undefined') module.exports=YieldTrail;
 
@@ -453,6 +458,8 @@ const Reports = (function(yt) {
       const rows=[[t('纳入组数','Pairs'),before.total,after.total,after.total-before.total]];
       for(const [key,label] of [['fpy',t('首测良率','FPY')],['finalYield',t('末测良率','Final yield')],['retestRate',t('复测率','Retest rate')]])
         rows.push([label,pct(before[key]),pct(after[key]),pp(delta[key])]);
+      const aExtra=yt.extraAttempts(before), bExtra=yt.extraAttempts(after);
+      rows.push([t('额外测试次数','Extra attempts'),aExtra,bExtra,bExtra-aExtra]);
       sections.push({
         title:t('批次对比','Batch comparison'),
         note:t('重叠组数 ','Shared pairs ')+overlap+(includeOverlap?t(' · 两侧计入',' · Included on both sides'):t(' · 两侧剔除',' · Excluded on both sides')),
@@ -500,7 +507,7 @@ const Reports = (function(yt) {
       'section{margin:16px 0;break-inside:avoid}div{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:left;border-bottom:1px solid #cedcdc;padding:6px}th{color:#216b67}footer{color:#465e67;font-size:12px}'+
       '@media screen and (max-width:650px){main{grid-template-columns:1fr 1fr}h1{font-size:22px}}'+
       '@page{size:A4;margin:13mm}@media print{body{margin:0;padding:0;font-size:10pt}h1{font-size:17pt}h2{font-size:12pt}article{padding:5px}b{font-size:16pt}main,section{margin:9px 0}td,th{padding:4px}div{overflow:visible}footer{font-size:8pt}}'+
-      '</style><body><header>YieldTrail / 0.5.0</header>'+tag('h1',r.title)+r.notes.map(v=>tag('p',v)).join('')+
+      '</style><body><header>YieldTrail / 1.0.0-rc.1</header>'+tag('h1',r.title)+r.notes.map(v=>tag('p',v)).join('')+
       '<main>'+cards+'</main>'+tables+'<footer>'+r.footer.map(v=>tag('p',v)).join('')+'</footer></body></html>';
   }
   return {build,html,markdown,weekDemo};
@@ -702,12 +709,12 @@ function drawComparison(){
   comparison=YieldTrail.compare(a,scope,Boolean($('overlap').checked));
   const {before,after,overlap,delta,includeOverlap}=comparison;
   $('compareText').textContent='A 共 '+a.length+' 组，B 共 '+scope.length+' 组。重叠 '+overlap+' 组，'+
-    (includeOverlap?'两侧均计入。':'已从两侧剔除。')+'上方指标始终为当前批次 B。';
+    (includeOverlap?'两侧均计入。':'已从两侧剔除。')+'上方指标始终为当前批次 B。额外测试次数为有效测试次数减去纳入组数。';
   const notes=[];
   if(baseline.warnings||report.warnings.length) notes.push('存在异常行，结果仅供核对。');
   if(!before.total||!after.total) notes.push('至少一侧没有可比记录，不计算差值。');
   if(!station && new Set([...a,...scope].map(u=>u.station)).size>1) notes.push('多工站合计受样本构成影响，建议按工站查看。');
-  $('compareHelp').textContent=notes.join(' ')||'变化按百分点计算。复测率降低标为绿色。';
+  $('compareHelp').textContent=notes.join(' ')||'比率变化按百分点计算。复测率降低标为绿色。';
   for(const [metric,title] of [['total','纳入组数'],['fpy','首测通过率'],['finalYield','末测通过率'],['retestRate','复测率']]) {
     const tr=make('tr'),count=metric==='total';
     const d=count?after.total-before.total:delta[metric]==null?null:Number(delta[metric].toFixed(2));
@@ -717,6 +724,11 @@ function drawComparison(){
     tr.append(make('td',title),make('td',format(before[metric])),make('td',format(after[metric])),make('td',shown,cls));
     $('diff').append(tr);
   }
+  const aExtra=YieldTrail.extraAttempts(before), bExtra=YieldTrail.extraAttempts(after);
+  const extra=make('tr');
+  extra.append(make('td','额外测试次数'),make('td',aExtra),make('td',bExtra),
+    make('td',(bExtra>aExtra?'+':'')+(bExtra-aExtra)));
+  $('diff').append(extra);
 }
 function bar(el,name,n,total,color) {
   const box=make('div'), label=make('label'), track=make('div',null,'bar '+color);
@@ -819,8 +831,12 @@ $('clear').onclick=()=>{
   for(const id of ['quality','source','compareText','compareHelp','insight','paretoNote','page','err']) $(id).textContent='';
   $('privacy').textContent='数据已清空 · 请导入或恢复示例';
 };
+function canLoadExample(){
+  const hasData=baseline || pending || (report && !report.synthetic) || $('raw').value.trim();
+  return !hasData || confirm('载入虚构示例会清除当前数据、粘贴内容和基准。继续吗？');
+}
 $('demo').onclick=()=>{
-  if((baseline||pending) && !confirm('恢复示例会清除当前数据和基准。继续吗？')) return;
+  if(!canLoadExample()) return;
   $('clear').click();
   load(DEMO,'演示数据 · 虚构样例',true);
 };
@@ -910,7 +926,7 @@ $('period').onchange=()=>{drawTrends();search();};
 for(const k of ['goal','minimum']) $(k).oninput=()=>{drawTrends();search();};
 $('trendCSV').onclick=()=>{if(buckets.length) save(YieldTrail.trendCSV(scope,trendOptions()),'trend');};
 $('week').onclick=()=>{
-  if((baseline||pending) && !confirm('载入示例会清除当前数据和基准。继续吗？')) return;
+  if(!canLoadExample()) return;
   $('clear').click();
   load(Reports.weekDemo(),'七日示例 · 虚构样例',true);
 };
@@ -990,7 +1006,7 @@ function renderFixtures(){
 $('fixtureFault').onchange=()=>{resetFocus();search();renderFixtures();};
 $('fixtureExport').onclick=()=>{if(fixtureRows.length) save(YieldTrail.fixtureCSV(fixtureRows),'fixtures');};
 $('night').onclick=()=>{
-  if((baseline||pending||report&&!report.synthetic) && !confirm('载入虚构夜班对比会清除当前数据和基准。继续吗？')) return;
+  if(!canLoadExample()) return;
   $('clear').click();
   const shifts=nightShift();
   load(shifts.a,'模拟夜班 A',true);

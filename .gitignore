@@ -6,3 +6,4 @@ node_modules/
 !examples/demo.csv
 .DS_Store
 .env*
+/dist/

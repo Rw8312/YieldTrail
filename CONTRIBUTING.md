@@ -21,3 +21,19 @@ For a first contribution, a useful change is a missing alias with a synthetic ex
 - Test the downloaded page offline on desktop and mobile. Try file import, spreadsheet paste, station filter, empty results and CSV export.
 - Confirm there are no production logs, identifiers or environment files in the change.
 - Document changes to metric definitions and input compatibility. Tag a release after the checks pass.
+
+## Reproduce the release checks
+
+Run from the repository root with Node.js 22 or 24. The packaging step needs Info-ZIP `zip` and `unzip`. To run the offline browser tests locally, put Google Chrome on PATH or set `YIELDTRAIL_CHROME` to its executable.
+
+~~~sh
+node build.js --check
+node showcase.js --check
+node examples/run.js
+node --test
+node scripts/package.js
+~~~
+
+Check for skipped tests. CI requires both browser widths and archive validation. The last command writes the HTML, offline ZIP and SHA256SUMS.txt to the ignored dist directory. Only the explicit file list in [the packaging script](scripts/package.js) enters the ZIP.
+
+Before a stable release, update the version in src/shell.html, src/report.js and [the version notes](CHANGELOG.md), rebuild, and repeat the checks on the exact commit. Check the Node 22 and 24 jobs and the archive contents. Upload the three matching files, then verify the release tag and asset digests. Treat candidates and published releases separately.

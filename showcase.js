@@ -1,7 +1,6 @@
 'use strict';
 // Rebuild the public example from the same deterministic fixture as the app.
 // No input path is accepted. Never generate public examples from local logs.
-const fs=require('node:fs');
 const yt=require('./src/core.js');
 const reports=require('./src/report.js');
 const units=yt.analyze(reports.weekDemo()).units;
@@ -43,5 +42,37 @@ days.forEach((d,i)=>{
   text(x(i)+13,y(d.fpy)+(i===3||i===4?23:-9),Math.round(d.fpy*100)+'%',15,color,700);
   text(x(i),362,'D'+(i+1),15,'#385e64',500,'middle');
 });
-fs.writeFileSync('preview.svg',svg+'</g></svg>\n');
-fs.writeFileSync('example-report.md',reports.markdown(model));
+require('./scripts/artifact.js')('preview.svg',svg+'</g></svg>\n');
+require('./scripts/artifact.js')('example-report.md',reports.markdown(model));
+
+// Render the night-shift case directly from the same comparison as the CLI tour.
+const {a,b,focus,rest,overlap}=require('./examples/run.js').tour();
+const rate=r=>100*r.hits/r.pairs;
+const comparisonBar=(r,name,top,color)=>`
+  <text x="446" y="${top}" font-size="21" font-weight="600">${name}</text>
+  <text x="728" y="${top}" font-size="20" text-anchor="end">${r.hits} / ${r.pairs}</text>
+  <text x="970" y="${top}" font-size="24" font-weight="700" text-anchor="end">${rate(r).toFixed(2)}%</text>
+  <rect x="446" y="${top+15}" width="524" height="15" rx="7" fill="#dbe8e8"/>
+  <rect x="446" y="${top+15}" width="${524*rate(r)/15}" height="15" rx="7" fill="${color}"/>`;
+const chart=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 364" width="1040" height="364" role="img" aria-labelledby="title desc">
+  <title id="title">Synthetic night shifts · Extra attempts and first-test pressure drift</title>
+  <desc id="desc">Extra attempts rose from ${a.extra} to ${b.extra}. The two bars share a 0 to 15 percent scale.</desc>
+  <rect width="1040" height="364" rx="22" fill="#0b3039"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#fff">
+    <text x="40" y="54" fill="#8ee6d3" font-size="16" font-weight="700" letter-spacing="2">SYNTHETIC SHIFTS</text>
+    <text x="40" y="114" font-size="24">Extra attempts</text>
+    <text x="36" y="185" font-size="66" font-weight="700" fill="#83ecd2">${a.extra} → ${b.extra}</text>
+    <text x="40" y="243" font-size="19">Final yield</text>
+    <text x="40" y="281" font-size="25" font-weight="700">${a.final} → ${b.final}</text>
+    <text x="40" y="327" fill="#b4d2d4" font-size="16">${overlap} shared pairs excluded per shift</text>
+    <rect x="398" y="20" width="622" height="324" fill="#f5fbfa" rx="16"/>
+    <g fill="#103840">
+      <text x="446" y="72" font-size="25" font-weight="700">Shift B · First-test pressure drift</text>
+${comparisonBar(focus,focus.name,134,'#bf552a')}
+${comparisonBar(rest,'Other rigs',225,'#00796c')}
+      <text x="446" y="300" fill="#496669" font-size="16">0%</text>
+      <text x="970" y="300" fill="#496669" font-size="16" text-anchor="end">15%</text>
+    </g>
+  </g>
+</svg>\n`;
+require('./scripts/artifact.js')('examples/night-shift.svg',chart);
