@@ -70,12 +70,13 @@ input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;vertical-al
 #brief .row{margin-top:14px}#preview{padding:12px;max-height:315px;overflow:auto;border-radius:10px;background:#f2f6f8;font:13px/1.6 monospace}
 #brief summary{color:#006657}
 #fixturePanel{margin:14px 0;border-left:4px solid #007967}#fixturePanel .scroll{max-height:380px}#fixturePanel .minor{color:#007362;text-decoration:underline;padding:4px}#fixtureFault{max-width:min(240px,100%)}
+@media(max-width:440px){nav{height:auto;padding:12px 0;gap:6px}nav small{order:3;width:100%}}
 </style>
 </head>
 <body>
-<header><nav><b class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#77ead1"/><path d="M6 21h5l4-11 4 13 3-9h4" stroke="#102e38" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>YieldTrail</b><small>●　离线运行　 /　 v0.5.0</small><button id="clear">清空数据</button></nav></header>
+<header><nav><b class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#77ead1"/><path d="M6 21h5l4-11 4 13 3-9h4" stroke="#102e38" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>YieldTrail</b><small>离线 · v1.0.0-rc.1</small><button id="clear">清空数据</button></nav></header>
 <main>
-<div class="row top"><div><div id="tag">YIELD ANALYSIS</div><h1>测试良率与复测分析</h1><p>追踪每台机器的首测、复测和末测结果。</p></div>
+<div class="row top"><div><div id="tag">YIELD ANALYSIS</div><h1>测试良率与复测分析</h1><p>从「夜班对比」开始，点 23 / 191 查看虚构的首测失败轨迹。</p></div>
 <div class="row compact"><button id="night">夜班对比</button><button id="week">七日示例</button><button id="demo">恢复示例</button><button id="upload" class="primary">导入 CSV / TSV</button><input id="file" hidden type="file" accept=".csv,.tsv,.txt"></div></div>
 <details id="paste"><summary>从 Excel 粘贴数据或查看列格式</summary>
 <p>复制包含表头的整块数据。每行代表一次完整的工站测试，失败项可留空。请使用同一时区。支持 UTF-8 文件。</p>

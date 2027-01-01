@@ -137,12 +137,12 @@ function drawComparison(){
   comparison=YieldTrail.compare(a,scope,Boolean($('overlap').checked));
   const {before,after,overlap,delta,includeOverlap}=comparison;
   $('compareText').textContent='A 共 '+a.length+' 组，B 共 '+scope.length+' 组。重叠 '+overlap+' 组，'+
-    (includeOverlap?'两侧均计入。':'已从两侧剔除。')+'上方指标始终为当前批次 B。';
+    (includeOverlap?'两侧均计入。':'已从两侧剔除。')+'上方指标始终为当前批次 B。额外测试次数为有效测试次数减去纳入组数。';
   const notes=[];
   if(baseline.warnings||report.warnings.length) notes.push('存在异常行，结果仅供核对。');
   if(!before.total||!after.total) notes.push('至少一侧没有可比记录，不计算差值。');
   if(!station && new Set([...a,...scope].map(u=>u.station)).size>1) notes.push('多工站合计受样本构成影响，建议按工站查看。');
-  $('compareHelp').textContent=notes.join(' ')||'变化按百分点计算。复测率降低标为绿色。';
+  $('compareHelp').textContent=notes.join(' ')||'比率变化按百分点计算。复测率降低标为绿色。';
   for(const [metric,title] of [['total','纳入组数'],['fpy','首测通过率'],['finalYield','末测通过率'],['retestRate','复测率']]) {
     const tr=make('tr'),count=metric==='total';
     const d=count?after.total-before.total:delta[metric]==null?null:Number(delta[metric].toFixed(2));
@@ -152,6 +152,11 @@ function drawComparison(){
     tr.append(make('td',title),make('td',format(before[metric])),make('td',format(after[metric])),make('td',shown,cls));
     $('diff').append(tr);
   }
+  const aExtra=YieldTrail.extraAttempts(before), bExtra=YieldTrail.extraAttempts(after);
+  const extra=make('tr');
+  extra.append(make('td','额外测试次数'),make('td',aExtra),make('td',bExtra),
+    make('td',(bExtra>aExtra?'+':'')+(bExtra-aExtra)));
+  $('diff').append(extra);
 }
 function bar(el,name,n,total,color) {
   const box=make('div'), label=make('label'), track=make('div',null,'bar '+color);
@@ -254,8 +259,12 @@ $('clear').onclick=()=>{
   for(const id of ['quality','source','compareText','compareHelp','insight','paretoNote','page','err']) $(id).textContent='';
   $('privacy').textContent='数据已清空 · 请导入或恢复示例';
 };
+function canLoadExample(){
+  const hasData=baseline || pending || (report && !report.synthetic) || $('raw').value.trim();
+  return !hasData || confirm('载入虚构示例会清除当前数据、粘贴内容和基准。继续吗？');
+}
 $('demo').onclick=()=>{
-  if((baseline||pending) && !confirm('恢复示例会清除当前数据和基准。继续吗？')) return;
+  if(!canLoadExample()) return;
   $('clear').click();
   load(DEMO,'演示数据 · 虚构样例',true);
 };
@@ -345,7 +354,7 @@ $('period').onchange=()=>{drawTrends();search();};
 for(const k of ['goal','minimum']) $(k).oninput=()=>{drawTrends();search();};
 $('trendCSV').onclick=()=>{if(buckets.length) save(YieldTrail.trendCSV(scope,trendOptions()),'trend');};
 $('week').onclick=()=>{
-  if((baseline||pending) && !confirm('载入示例会清除当前数据和基准。继续吗？')) return;
+  if(!canLoadExample()) return;
   $('clear').click();
   load(Reports.weekDemo(),'七日示例 · 虚构样例',true);
 };
@@ -425,7 +434,7 @@ function renderFixtures(){
 $('fixtureFault').onchange=()=>{resetFocus();search();renderFixtures();};
 $('fixtureExport').onclick=()=>{if(fixtureRows.length) save(YieldTrail.fixtureCSV(fixtureRows),'fixtures');};
 $('night').onclick=()=>{
-  if((baseline||pending||report&&!report.synthetic) && !confirm('载入虚构夜班对比会清除当前数据和基准。继续吗？')) return;
+  if(!canLoadExample()) return;
   $('clear').click();
   const shifts=nightShift();
   load(shifts.a,'模拟夜班 A',true);

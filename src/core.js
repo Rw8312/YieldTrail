@@ -147,6 +147,10 @@ const YieldTrail = (() => {
     const {pareto,...counts}=summarize(units);
     return counts;
   }
+  // Multiple retries on the same pair count separately here.
+  function extraAttempts(summary) {
+    return summary.attempts-summary.total;
+  }
   function compare(a,b,includeOverlap=false) {
     const key=u=>JSON.stringify([u.station,u.unit]);
     const left=new Set(a.map(key));
@@ -262,6 +266,6 @@ const YieldTrail = (() => {
     return table([['station_code','fixture_code','first_failure_code','pairs','first_failures','rate','low95','high95','changed_fixture','conflicting_first_fixture'],
       ...rows.map(r=>[r.stationCode,r.fixtureCode,r.faultCode,r.total,r.hits.length,r.rate,r.low,r.high,r.moved,r.conflicts])]);
   }
-  return {fixtureSummary,fixtureCSV,wilson,trends,trendCSV,inspect,analyze,summarize,toCSV,timeKey,compare,snapshot,summaryCSV,comparisonCSV,auditCSV};
+  return {extraAttempts,fixtureSummary,fixtureCSV,wilson,trends,trendCSV,inspect,analyze,summarize,toCSV,timeKey,compare,snapshot,summaryCSV,comparisonCSV,auditCSV};
 })();
 if(typeof module!=='undefined') module.exports=YieldTrail;
