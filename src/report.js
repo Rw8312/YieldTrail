@@ -95,7 +95,7 @@ const Reports = (function(yt) {
       'section{margin:16px 0;break-inside:avoid}div{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:left;border-bottom:1px solid #cedcdc;padding:6px}th{color:#216b67}footer{color:#465e67;font-size:12px}'+
       '@media screen and (max-width:650px){main{grid-template-columns:1fr 1fr}h1{font-size:22px}}'+
       '@page{size:A4;margin:13mm}@media print{body{margin:0;padding:0;font-size:10pt}h1{font-size:17pt}h2{font-size:12pt}article{padding:5px}b{font-size:16pt}main,section{margin:9px 0}td,th{padding:4px}div{overflow:visible}footer{font-size:8pt}}'+
-      '</style><body><header>YieldTrail / 1.0.0-rc.1</header>'+tag('h1',r.title)+r.notes.map(v=>tag('p',v)).join('')+
+      '</style><body><header>YieldTrail / 1.0.0-rc.2</header>'+tag('h1',r.title)+r.notes.map(v=>tag('p',v)).join('')+
       '<main>'+cards+'</main>'+tables+'<footer>'+r.footer.map(v=>tag('p',v)).join('')+'</footer></body></html>';
   }
   return {build,html,markdown,weekDemo};

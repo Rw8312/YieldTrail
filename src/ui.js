@@ -20,7 +20,7 @@ let pending=null, baseline=null, currentId=0, comparison=null;
 let aliases={}, stations=[];
 const display=(type,value)=>!value?'':$('reveal').checked?value:aliases[type].get(value);
 function prepareAliases() {
-  aliases={unit:new Map(),station:new Map(),failure:new Map()};
+  aliases={unit:new Map(),station:new Map(),failure:new Map(),fixture:new Map()};
   const add=(type,v,label)=>{
     const map=aliases[type];
     if(v && !map.has(v)) map.set(v,label+String(map.size+1).padStart(3,'0'));
@@ -28,8 +28,11 @@ function prepareAliases() {
   for(const u of report.units) {
     add('unit',u.unit,'U');
     add('station',u.station,'S');
+    add('fixture',u.first.fixture,'T');
     for(const e of u.path) add('failure',e.failure,'F');
   }
+  // Match fixtureSummary's first-test codes before assigning retry-only fixtures.
+  for(const u of report.units) for(const e of u.path) add('fixture',e.fixture,'T');
   // Baseline-only stations still need a label in the comparison filter.
   for(const u of baseline?.units||[]) add('station',u.station,'S');
   stations=[...aliases.station.keys()];
@@ -51,6 +54,7 @@ function discardMapping(){
   for(const field of Object.keys(fields)) $('map-'+field).replaceChildren();
 }
 function dropCurrent(){
+  closeTrace();
   clearFixtures();
   $('preview').textContent=''; $('brief').open=false;
   buckets=[]; resetFocus(); $('trendRows').replaceChildren(); $('trendMsg').textContent=''; $('binRange').textContent='';
@@ -164,7 +168,7 @@ function bar(el,name,n,total,color) {
   const fill=make('i'); fill.style.width=(total?n/total*100:0)+'%';
   track.append(fill); box.append(label,track); el.append(box);
 }
-function render() {
+function render(keepView=false) {
   if(!report) return;
   const station=selectedStation(), raw=$('reveal').checked;
   scope=report.units.filter(u=>!station || u.station===station);
@@ -172,7 +176,8 @@ function render() {
   $('privacy').textContent=raw?'当前显示原值 · 仅供本地核对':'已隐藏标识和时间 · 仅本地处理';
   $('export').hidden=!raw; $('unsafe').hidden=!raw;
   $('query').placeholder=raw?'搜索机器号或失败项':'搜索代号，如 U001';
-  drawComparison(); drawTrends(); drawFixtures();
+  drawComparison(); drawTrends(keepView); drawFixtures(keepView);
+  if(keepView && focusHeading) $('traceTitle').textContent=focusHeading();
   const s=YieldTrail.summarize(scope), total=s.total;
   const cards=[
     [$('station').value?'投入机器':'机器 × 工站',total,s.attempts+' 次有效测试'],
@@ -193,18 +198,68 @@ function render() {
   const failures=total-s.firstPass;
   $('paretoNote').textContent=failures?'按 '+failures+' 组首测失败计算占比，最多显示前 20 项。':total?'本次没有首测失败。':'没有有效记录';
   for(const [name,n] of s.pareto.slice(0,20)) bar($('pareto'),display('failure',name)||'未记录失败项',n,failures,'amber');
-  $('filter').selectedIndex=0; $('query').value=''; search();
+  if(!keepView) $('filter').selectedIndex=0;
+  // Never keep a potentially identifying search string across display modes.
+  const keepPage=keepView && !$('query').value;
+  $('query').value=''; search(keepPage);
 }
-function search() {
+const crossesDate=u=>Math.floor(u.first.at/86400000)!==Math.floor(u.last.at/86400000);
+const changedFixture=u=>Boolean(u.first.fixture &&
+  u.path.some(e=>e.fixture && e.fixture!==u.first.fixture));
+function search(keepPage=false) {
   const q=$('query').value.trim().toLowerCase();
-  filtered=(focusGroup||scope).filter(({unit,path,first,last})=>{
+  filtered=(focusGroup||scope).filter(u=>{
+    const {unit,path,first,last}=u;
     const pass=first.result==='PASS', final=last.result==='PASS';
-    return [true,path.length>1,!pass&&final,!final,pass&&!final][$('filter').selectedIndex] &&
+    const choice=$('filter').selectedIndex;
+    const matches=choice===5?crossesDate(u):choice===6?changedFixture(u):
+      [true,path.length>1,!pass&&final,!final,pass&&!final][choice];
+    return matches &&
       (!q || display('unit',unit).toLowerCase().includes(q) || path.some(e=>display('failure',e.failure).toLowerCase().includes(q)));
   });
-  page=0; draw();
+  page=keepPage===true?Math.min(page,Math.max(0,Math.ceil(filtered.length/size)-1)):0;
+  draw();
 }
+
+let traceOpener=null;
+function closeTrace(restore=false){
+  const opener=traceOpener;
+  traceOpener=null;
+  $('timeline').hidden=true;
+  $('timelineTitle').textContent=$('timelineNote').textContent='';
+  $('attempts').replaceChildren();
+  if(opener) opener.ariaExpanded='false';
+  if(restore) opener?.focus();
+}
+function openTrace(u,button){
+  if(button===traceOpener) return closeTrace(true);
+  closeTrace();
+  traceOpener=button; button.ariaExpanded='true';
+  const raw=$('reveal').checked;
+  $('timelineTitle').textContent=display('unit',u.unit)+' · '+display('station',u.station);
+  const note=[u.path.length+' 次测试','额外 '+(u.path.length-1)+' 次'];
+  if(crossesDate(u)) note.push('跨日复测');
+  if(changedFixture(u)) note.push('换治具复测');
+  if(!raw) note.push('已隐藏时间和原始标识');
+  $('timelineNote').textContent=note.join(' · ');
+  for(const [i,event] of u.path.entries()){
+    const item=make('li'), detail=make('div');
+    const labels=['第 '+(i+1)+' 次','源文件第 '+event.line+' 行'];
+    if(report.hasFixture) labels.push(event.fixtureConflict?'治具冲突':
+      '治具 '+(display('fixture',event.fixture)||'未记录'));
+    if(event.result==='FAIL') labels.push(display('failure',event.failure)||'未记录失败项');
+    detail.append(make('b',raw?event.time:'测试 '+(i+1)),make('p',labels.slice(raw?0:1).join(' · ')));
+    item.append(make('span',event.result,'pill'+(event.result==='PASS'?'':' bad')),detail);
+    $('attempts').append(item);
+  }
+  $('attempts').scrollTop=0;
+  $('timeline').hidden=false;
+  $('timelineTitle').focus();
+}
+$('closeTrace').onclick=()=>closeTrace(true);
+$('timeline').onkeydown=e=>{if(e.key==='Escape') closeTrace(true);};
 function draw() {
+  closeTrace();
   $('body').replaceChildren();
   for(const u of filtered.slice(page*size,(page+1)*size)) {
     const tr=make('tr'), path=make('td',null,'path');
@@ -214,7 +269,12 @@ function draw() {
       if(i) path.append(' → ');
       path.append(pill);
     });
-    tr.append(make('td',display('unit',u.unit)),make('td',display('station',u.station)),path,make('td',display('failure',u.first.failure)||'—'),
+    const cell=make('td'), inspect=make('button',display('unit',u.unit),'unitLink');
+    inspect.ariaExpanded='false';
+    inspect.title='查看逐次测试记录';
+    inspect.onclick=()=>openTrace(u,inspect);
+    cell.append(inspect);
+    tr.append(cell,make('td',display('station',u.station)),path,make('td',display('failure',u.first.failure)||'—'),
       make('td',display('failure',u.last.failure)||'—'),make('td',$('reveal').checked?u.last.time:'已隐藏','mono'));
     $('body').append(tr);
   }
@@ -222,11 +282,11 @@ function draw() {
   $('prev').disabled=!page; $('next').disabled=(page+1)*size>=filtered.length;
   $('export').disabled=!filtered.length;
 }
-$('station').onchange=render; $('filter').onchange=search; $('query').oninput=search;
+$('station').onchange=()=>render(); $('filter').onchange=search; $('query').oninput=search;
 $('prev').onclick=()=>{page--; draw();}; $('next').onclick=()=>{page++; draw();};
 $('reveal').onchange=()=>{
   const selection=stations[$('station').selectedIndex-1];
-  redrawStations(selection); render();
+  redrawStations(selection); render(true);
 };
 $('pin').onclick=()=>{
   if(!report?.units.length || baseline) return;
@@ -283,7 +343,7 @@ $('file').onchange=async()=>{
   } catch {if(id===version) problem('读取失败。请另存为 UTF-8 CSV，或直接从 Excel 粘贴。');}
 };
 const flags={small:'样本少',alert:'需排查',watch:'待观察',met:'达到目标'};
-let buckets=[], focusGroup=null;
+let buckets=[], focusGroup=null, focusHeading=null;
 function trendOptions(){
   const target=Number($('goal').value), min=Number($('minimum').value);
   if($('goal').value==='' || $('minimum').value==='' || !Number.isFinite(target) ||
@@ -291,18 +351,18 @@ function trendOptions(){
   return {period:$('period').value||'day',target:target/100,min};
 }
 function resetFocus(){
-  focusGroup=null;
+  focusGroup=null; focusHeading=null;
   $('clearFocus').hidden=true;
   $('traceTitle').textContent='测试轨迹';
 }
-function drawTrends(){
-  resetFocus();
+function drawTrends(keepView=false){
+  if(!keepView) resetFocus();
   const opts=trendOptions();
   buckets=opts?YieldTrail.trends(scope,opts):[];
   $('trendCSV').disabled=!buckets.length;
   $('trendRows').replaceChildren();
   $('moreBins').hidden=buckets.length<=30;
-  binStart=Math.max(0,Math.floor((buckets.length-1)/30)*30);
+  if(!keepView) binStart=Math.max(0,Math.floor((buckets.length-1)/30)*30);
   $('trendMsg').textContent=!opts?'目标须为 0 到 100，最少组数须为正整数。':
     !buckets.length?'暂无有效记录':
     buckets.length+' 个有数据的时段 · '+buckets.filter(b=>b.flag==='alert').length+' 个需排查 · '+
@@ -321,7 +381,8 @@ function drawBins(opts){
   $('binNext').disabled=end>=buckets.length;
   for(const b of buckets.slice(start,end)){
     const line=make('button',null,'bin '+b.flag);
-    const label=$('reveal').checked?b.key.replace('T',' ')+(opts.period==='hour'?':00':''):'#'+b.index;
+    const periodLabel=()=>$('reveal').checked?b.key.replace('T',' ')+(opts.period==='hour'?':00':''):'#'+b.index;
+    const label=periodLabel();
     const rail=make('span',null,'interval');
     for(const [cls,x,w] of [['band',b.low,b.high-b.low],['guide',opts.target],['dot',b.fpy]]){
       const part=make('i',null,cls);
@@ -334,7 +395,8 @@ function drawBins(opts){
       make('span',flags[b.flag],'state'));
     line.onclick=()=>{
       focusGroup=b.group;
-      $('traceTitle').textContent='测试轨迹 · '+label;
+      focusHeading=()=>'测试轨迹 · '+periodLabel();
+      $('traceTitle').textContent=focusHeading();
       $('clearFocus').hidden=false;
       $('query').value=''; $('filter').selectedIndex=0; search();
       $('traceTitle').focus();
@@ -391,14 +453,15 @@ function clearFixtures(){
   $('fixtureFault').replaceChildren();
   $('fixtureNote').textContent='';
 }
-function drawFixtures(){
+function drawFixtures(keepView=false){
+  const previous=keepView?$('fixtureFault').value:'-1';
   clearFixtures();
   if(!report.hasFixture) return;
   $('fixturePanel').hidden=false;
   $('fixtureFault').add(new Option('全部首测失败','-1'));
   fixtureFaults=YieldTrail.summarize(scope).pareto.map(([name])=>name);
   fixtureFaults.forEach((v,i)=>$('fixtureFault').add(new Option(display('failure',v)||'未记录失败项',String(i))));
-  $('fixtureFault').value='-1';
+  $('fixtureFault').value=previous;
   renderFixtures();
 }
 function renderFixtures(){
@@ -417,7 +480,9 @@ function renderFixtures(){
     inspect.disabled=!row.hits.length;
     inspect.onclick=()=>{
       focusGroup=row.hits;
-      $('traceTitle').textContent='首测失败 · '+display('station',row.station)+' / '+label;
+      focusHeading=()=>'首测失败 · '+display('station',row.station)+' / '+
+        ($('reveal').checked?(row.fixture||'未归属'):row.fixtureCode);
+      $('traceTitle').textContent=focusHeading();
       $('clearFocus').hidden=false;
       $('query').value=''; $('filter').selectedIndex=0; search();
       $('traceTitle').focus();
