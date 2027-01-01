@@ -2,6 +2,17 @@
 
 [Stable releases and downloads](https://github.com/Rw8312/YieldTrail/releases) · [Example index](examples/README.md)
 
+## 1.0.0-rc.2
+
+Candidate build. [Download the current checkout](YieldTrail.html) using GitHub’s **Download raw file** button or see [stable releases](https://github.com/Rw8312/YieldTrail/releases).
+
+- Select a unit in the trace table to inspect attempts in chronological order. Each event shows the retained source line, outcome and available fixture or failure information. Escape or the return button restores keyboard focus.
+- Filter for cross-date retries or a change from the first known fixture. Unknown or conflicting first fixtures are excluded from the change filter.
+- Switching between original labels and codes keeps the active cohort, fixture failure selection and trace filter. The timeline closes and search text clears to avoid exposing previously entered identifiers.
+- CSV formats, CLI options and yield calculations are unchanged.
+
+**中文**　点机器号可查逐次测试、治具、失败项和原始行号。新增跨日复测与换治具复测筛选。切换标识显示时保留当前分组与筛选，并清除搜索词和已展开的明细。
+
 ## 1.0.0-rc.1
 
 Candidate build from this checkout. Use the releases page above to identify the latest published version.

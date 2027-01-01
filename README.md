@@ -20,6 +20,12 @@ node examples/run.js
 
 The command prints both shifts, the **-3.15 pp** FPY change and the fixture counts. It reads only generated records. See [all examples](examples/README.md) for a small CSV, a seven-day trend and the intentionally damaged export.
 
+## Follow one retry across midnight
+
+In [the current checkout](YieldTrail.html), use **Download raw file** to save the app. Choose **夜班对比 → 23 / 191 → 跨日复测**. Six simulated pairs remain. Select **SIM-B0243** to see a failure at 23:39:58 and a pass at 00:00:58 the next day. Both attempts belong to the first day. Counting the second row as a fresh unit would overstate first-pass yield.
+
+[How the filters work](GUIDE.md#trace-timeline) · [Reconcile the raw export](NIGHT-SHIFT.md)
+
 ## How to review the engineering
 
 | Decision | What to inspect | Reproduce it |
@@ -34,6 +40,8 @@ The command prints both shifts, the **-3.15 pp** FPY change and the fixture coun
 ## 中文说明
 
 下载上方离线 HTML，打开后点「夜班对比」→「23 / 191」，可逐组查看压力漂移的测试轨迹。两班均为虚构数据。B 班共 768 组，剔除 4 组共同参考件后纳入 764 组。43 组发生复测，共多跑 50 次。**复测组数按组计，额外测试次数按次计。**
+
+在[当前分支的离线文件](YieldTrail.html)页面点「Download raw file」下载。点「夜班对比」→「23 / 191」→「跨日复测」，再点第一组 SIM-B0243，可对照源文件第 131 行与第 560 行。两个日期只算一次首测。
 
 [夜班交接记录](NIGHT-SHIFT.md#中文交接记录) · [三组示例](examples/README.md) · [导入、对比和导出](GUIDE.md#中文说明)
 

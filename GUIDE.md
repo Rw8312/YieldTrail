@@ -31,6 +31,14 @@ Each point has a two-sided 95% Wilson interval for first-pass yield. Illustrativ
 3. Review overlap. The comparison excludes a station and unit pair from **both** batches if the same pair occurs in each. Enable the overlap switch for repeat measurements. Each side has its own denominator. Rates with no eligible groups show a dash. Rate changes are in percentage points. Extra attempts equal attempts minus eligible pairs for each side. The comparison CSV contains both inputs as `attempts` and `total`.
 4. Use the aggregate or comparison CSV for a numerical review. Check for small groups and confidential metrics before sharing.
 
+## Trace timeline
+
+Select a unit code or identifier in the trace table. Use **返回轨迹** or Escape inside the timeline to return to the same row. The timeline follows the sorted attempts, including the original line number of each retained record. Repeated copies of an attempt are listed separately in the audit export. A conflicting fixture on a duplicate is flagged.
+
+- **跨日复测** matches a last attempt on a different calendar date from the first, using the source wall clock. The interval may span more than one day.
+- **换治具复测** requires a known first fixture and a later known fixture that differs from it. A missing or conflicting first fixture never counts as a change.
+- Both filters operate on the current trace group. Summary cards and aggregate reports keep their own scope. Switching display modes retains the group and filter, closes details and clears the search field. Codes for fixtures seen only on retries follow the first-test codes.
+
 ## Privacy boundaries
 
 The standalone app uses no external scripts, telemetry, client storage or uploads. Imported IDs, station names, failure labels and times are masked on the dashboard. Codes such as U001 are assigned per import and can change between files. Matching uses the original keys in memory. The optional mapping view displays original headers, and the paste box displays the input while editing. The built-in synthetic example starts unmasked.
@@ -115,7 +123,7 @@ Edit src/core.js for parsing and metrics, src/report.js for the aggregate report
 2. 点击「导入 CSV / TSV」，或展开「从 Excel 粘贴数据」，连同表头复制。推荐列名为机器号、工站、测试时间、结果、失败项。前四列必填。时间示例为 2026-04-01 08:03:00。结果支持通过、失败、合格、不合格及上表英文值。
 3. 列名无法识别时，按位置匹配机器号、工站、测试时间、结果。失败项可以忽略。若导出格式特殊，可在导入前勾选手动匹配。
 4. 先看异常行号，再检查首测与末测。异常清单仅包含行号、关联行号和原因代号。导出汇总只统计所选工站。轨迹搜索只影响明细。
-5. 选择「将本批设为基准 A」，再导入 B。比较表默认从两批同时剔除重复出现的机器和工站组合。勾选「两侧都计入重叠组」可以比较复测群体。差值为 B 减 A，单位是百分点。对比上方的四个指标始终属于当前批次。
+5. 选择「将本批设为基准 A」，再导入 B。比较表默认从两批同时剔除重复出现的机器和工站组合。勾选「两侧都计入重叠组」可以比较复测群体。差值为 B 减 A。比率变化用百分点表示，额外测试次数按次计算。对比上方的四个指标始终属于当前批次。
 6. 导入后默认使用代号，时间隐藏。需要核对时再打开「显示原始标识和时间」。导出原始明细前会再次确认。操作完成点「清空数据」，并自行处理系统剪贴板和下载文件。
 7. 全站数字以机器号和工站的组合为分母。跨批次、返修、多版本数据请先拆分。多行测试子项需要先聚合成每次测试一行。
 
