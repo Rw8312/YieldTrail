@@ -2,7 +2,13 @@
 
 [Stable releases and downloads](https://github.com/Rw8312/YieldTrail/releases) · [Example index](examples/README.md)
 
-## Unreleased
+## 1.0.0-rc.3
+
+[Try the candidate](YieldTrail.html) using **Download raw file** or [read the generated A/B report](night-shift-report.md). The [stable download](https://github.com/Rw8312/YieldTrail/releases/latest/download/YieldTrail.html) tracks published releases.
+
+- Check first-pass yield, final yield and retest rates against their exact counts in the dashboard and both report formats. The comparison shows how overlap changes the denominator. The summary and trends still cover all valid B pairs in scope.
+- Export a comparison even when a station appears only in A. Empty samples retain count differences and show a dash for unavailable rate changes. A change that rounds to zero has no sign.
+- 对比表和中英文报告可逐项复算。只有基准批有数据的工站也能导出报告。空样本保留计数差值，缺失的比率差值显示为「—」。
 
 - The CLI now rejects invalid UTF-8 in files and stdin, matching browser file imports. Previously, invalid bytes in different identifiers could decode to the same text and create a false retest. The CLI names the affected input (A or B), exits with code 1 and emits no report. Valid UTF-8 and existing output formats remain supported. [Reproduction tests](cli.test.js) · [Input guide](GUIDE.md#input-contract)
 - 命令行遇到无效 UTF-8 时停止统计，提示需重新导出的批次，避免机器号误合并。

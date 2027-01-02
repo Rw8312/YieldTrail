@@ -12,7 +12,9 @@ Blank first fixtures and conflicting fixture labels on otherwise identical first
 
 ## Generate a review offline
 
-Open **生成离线报告**, select English or Chinese, and check the preview. Download a static HTML report for printing or Markdown for a review. Only aggregate numbers and fixed text enter the report, even if the dashboard shows original identifiers. The selected station limits the scope. Trace searches and individual trend row selections do not. If a baseline is present, the comparison states how overlapping pairs were handled.
+Open **生成离线报告**, select English or Chinese, and check the preview. Download a static HTML report for printing or Markdown for a review. Only aggregate numbers and fixed text enter the report, even if the dashboard shows original identifiers. The selected station limits the scope. Trace searches and individual trend row selections do not. With a baseline, the summary and trends always cover all valid B pairs in scope. The comparison shows counts before and after overlap filtering. [Check both denominators in the night-shift report](night-shift-report.md).
+
+Rate changes use the original fractions before rounding. When either side has no eligible pairs, count differences remain available and rate changes show a dash. Selecting a station found only in A still allows a comparison report. B has no yield or trend for that station.
 
 The trend table displays up to eight recent periods. Review counts cover every observed period. Use the trend CSV for the complete series. Check for partial data, sensitive metrics and print headers before sharing.
 
@@ -125,7 +127,7 @@ Edit src/core.js for parsing and metrics, src/report.js for the aggregate report
 2. 点击「导入 CSV / TSV」，或展开「从 Excel 粘贴数据」，连同表头复制。推荐列名为机器号、工站、测试时间、结果、失败项。前四列必填。时间示例为 2026-04-01 08:03:00。结果支持通过、失败、合格、不合格及上表英文值。
 3. 列名无法识别时，按位置匹配机器号、工站、测试时间、结果。失败项可以忽略。若导出格式特殊，可在导入前勾选手动匹配。
 4. 先看异常行号，再检查首测与末测。异常清单仅包含行号、关联行号和原因代号。导出汇总只统计所选工站。轨迹搜索只影响明细。
-5. 选择「将本批设为基准 A」，再导入 B。比较表默认从两批同时剔除重复出现的机器和工站组合。勾选「两侧都计入重叠组」可以比较复测群体。差值为 B 减 A。比率变化用百分点表示，额外测试次数按次计算。对比上方的四个指标始终属于当前批次。
+5. 选择「将本批设为基准 A」，再导入 B。比较表默认从两批同时剔除重复出现的机器和工站组合。勾选「两侧都计入重叠组」可以比较复测群体。差值为 B 减 A。比率变化用百分点表示，额外测试次数按次计算。对比上方的四个指标和趋势始终统计 B 批全部有效组。百分比差值按未舍入的比率计算。若一侧没有纳入组，仍保留计数差值，比率差值显示为「—」。仅 A 批有记录的工站也能导出对比报告，B 批无良率与趋势。
 6. 导入后默认使用代号，时间隐藏。需要核对时再打开「显示原始标识和时间」。导出原始明细前会再次确认。操作完成点「清空数据」，并自行处理系统剪贴板和下载文件。
 7. 全站数字以机器号和工站的组合为分母。跨批次、返修、多版本数据请先拆分。多行测试子项需要先聚合成每次测试一行。
 

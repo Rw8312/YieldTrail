@@ -45,6 +45,14 @@ days.forEach((d,i)=>{
 require('./scripts/artifact.js')('preview.svg',svg+'</g></svg>\n');
 require('./scripts/artifact.js')('example-report.md',reports.markdown(model));
 
+// The public comparison must match the English preview with default settings.
+const shifts=require('./night-shift.js').nightShift();
+const base=yt.analyze(shifts.a), current=yt.analyze(shifts.b);
+const night=reports.build(current.units,{english:true,synthetic:true,
+  comparison:yt.compare(base.units,current.units),
+  warnings:current.warnings.length,baseWarnings:base.warnings.length});
+require('./scripts/artifact.js')('night-shift-report.md',reports.markdown(night));
+
 // Render the night-shift case directly from the same comparison as the CLI tour.
 const {a,b,focus,rest,overlap}=require('./examples/run.js').tour();
 const rate=r=>100*r.hits/r.pairs;
