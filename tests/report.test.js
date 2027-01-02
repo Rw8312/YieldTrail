@@ -51,3 +51,26 @@ test('public Markdown walkthrough matches the shipped generator',()=>{
   const expected=markdown(build(analyze(weekDemo()).units,{synthetic:true,english:true}));
   assert.equal(require('node:fs').readFileSync('example-report.md','utf8'),expected);
 });
+
+test('fully shared samples keep all B cards but no comparison rates until included',()=>{
+  for(const english of [true,false]){
+    const model=build(units,{comparison:compare(units,units),english});
+    assert.equal(model.values[1][2],'1 / 2');
+    for(const row of model.sections[0].rows.slice(1,4)) assert.deepEqual(row.slice(1),['—','—','—']);
+    for(const out of [html(model),markdown(model)]){
+      assert.match(out,english?/No rate difference/:/比率差值/);
+      assert.doesNotMatch(out,/0 \/ 0|NaN|Infinity|Private/);
+    }
+    const included=build(units,{comparison:compare(units,units,true),english});
+    assert.deepEqual(included.sections[0].rows[1].slice(1),['50.00% (1 / 2)','50.00% (1 / 2)','0.00 pp']);
+    assert.doesNotMatch(html(included),/No rate difference|比率差值不可用/);
+  }
+});
+test('rounding a small change to zero never suggests a direction',()=>{
+  const comparison=compare(units,units,true);
+  comparison.delta.fpy=-.001;
+  comparison.delta.finalYield=.001;
+  const out=markdown(build(units,{comparison}));
+  assert.doesNotMatch(out,/[+-]0\.00 pp/);
+  assert.equal(out.match(/0\.00 pp/g).length,3);
+});

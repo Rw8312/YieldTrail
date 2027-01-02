@@ -303,3 +303,47 @@ test('overnight filter handles mixed timestamp spellings and multiple calendar d
   assert.equal(firstUnit(e).textContent,'U002');
   assert.equal(e.cards.children[0].children[1].textContent,2);
 });
+
+test('night shift comparison exposes exact counts and matches the public report',()=>{
+  const e=setup();
+  e.night.click();
+  e.brief.open=true; e.language.value='en'; e.language.onchange();
+  const cell=(r,c)=>e.diff.children[r].children[c].textContent;
+  assert.equal(cell(1,1),'97.78% (794 / 812)');
+  assert.equal(cell(1,2),'94.63% (723 / 764)');
+  assert.equal(cell(2,3),'-0.16 pp');
+  assert.equal(cell(3,2),'5.63% (43 / 764)');
+  assert.equal(cell(3,3),'+3.17 pp');
+  assert.equal(e.diff.children[3].children[3].className,'loss');
+  assert.equal(e.preview.textContent,fs.readFileSync('night-shift-report.md','utf8'));
+  e.overlap.checked=true; e.overlap.onchange();
+  assert.equal(cell(1,2),'94.66% (727 / 768)');
+  assert.match(e.preview.textContent,/94\.66% \(727 \/ 768\).*?-3\.13 pp/);
+  assert.match(e.preview.textContent,/Included on both sides/);
+});
+
+test('a baseline-only station retains counts and warnings without inventing B rates',()=>{
+  const e=setup(),header='sn,station,time,result\n';
+  e.raw.value=header+'Alpha,Left,2030-01-01 01:00,P\nbad';
+  e.run.click(); e.pin.click();
+  e.raw.value=header+'Beta,Right,2030-01-01 01:00,P';
+  e.run.click(); e.reveal.checked=true; e.reveal.onchange();
+  e.station.value='Left'; e.station.onchange();
+  e.brief.open=true; e.brief.ontoggle();
+  assert.equal(e.saveHtml.disabled,false);
+  assert.equal(e.saveMd.disabled,false);
+  assert.equal(e.summary.disabled,true);
+  assert.match(e.compareHelp.textContent,/比率差值/);
+  assert.match(e.preview.textContent,/基准文件异常数 1/);
+  assert.match(e.preview.textContent,/纳入组数 \| 1 \| 0 \| -1/);
+  assert.match(e.preview.textContent,/100\.00% \(1 \/ 1\) \| — \| —/);
+  assert.doesNotMatch(e.preview.textContent,/Alpha|Beta|Left|Right|2030|0 \/ 0/);
+  e.language.value='en'; e.language.onchange();
+  assert.match(e.preview.textContent,/No valid pairs in B/);
+  e.minimum.value='0'; e.minimum.oninput();
+  assert.equal(e.saveMd.disabled,true);
+  e.minimum.value='30'; e.minimum.oninput();
+  e.station.value='Right'; e.station.onchange();
+  assert.match(e.preview.textContent,/Pairs \| 0 \| 1 \| 1/);
+  assert.doesNotMatch(e.preview.textContent,/No valid pairs in B/);
+});

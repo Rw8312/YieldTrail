@@ -19,6 +19,14 @@ async function exercise(){
     el('night').click();
     expect(el('fixtureRows').innerText.includes('23 / 191'),'first fixture exposure');
     expect(el('diff').innerText.includes('+26'),'extra attempts');
+    expect(el('diff').textContent.includes('94.63% (723 / 764)'),'comparison denominator');
+    el('brief').open=true;
+    el('language').value='en';
+    el('language').dispatchEvent(new Event('change'));
+    expect(el('preview').textContent.includes('727 / 768') &&
+      el('preview').textContent.includes('723 / 764'),'B summary and comparison');
+    fits();
+    el('brief').open=false;
     el('fixtureRows').querySelector('button').click();
     expect(el('body').children.length===23,'fixture drill-down');
     el('reveal').click();
@@ -71,6 +79,16 @@ async function exercise(){
     el('overlap').click();
     expect(el('diff').innerText.includes('+50.00 pp'),'overlap');
     fits();
+    paste(header+'SampleGamma,OtherDesk,2026-05-02 10:02,P,');
+    el('station').selectedIndex=2;
+    el('station').dispatchEvent(new Event('change'));
+    el('brief').open=true;
+    el('language').value='en';
+    el('language').dispatchEvent(new Event('change'));
+    expect(!el('saveMd').disabled && el('preview').textContent.includes('No valid pairs in B'),'A only');
+    expect(!el('preview').textContent.includes('Desk'),'no station names in report');
+    fits();
+    el('brief').open=false;
     el('unpin').click();
     paste('a,b,c,d\nSampleDelta,Cell,2026-05-01 14:20,P');
     expect(!el('mapper').hidden,'mapping');
