@@ -139,28 +139,24 @@ function drawComparison(){
   const station=selectedStation();
   const a=baseline.units.filter(u=>!station||u.station===station);
   comparison=YieldTrail.compare(a,scope,Boolean($('overlap').checked));
-  const {before,after,overlap,delta,includeOverlap}=comparison;
+  const {before,after,overlap,includeOverlap}=comparison;
   $('compareText').textContent='A 共 '+a.length+' 组，B 共 '+scope.length+' 组。重叠 '+overlap+' 组，'+
     (includeOverlap?'两侧均计入。':'已从两侧剔除。')+'上方指标始终为当前批次 B。额外测试次数为有效测试次数减去纳入组数。';
   const notes=[];
   if(baseline.warnings||report.warnings.length) notes.push('存在异常行，结果仅供核对。');
-  if(!before.total||!after.total) notes.push('至少一侧没有可比记录，不计算差值。');
+  if(!before.total||!after.total) notes.push('至少一侧纳入组数为零，比率差值不可用。仍列出计数差值。');
   if(!station && new Set([...a,...scope].map(u=>u.station)).size>1) notes.push('多工站合计受样本构成影响，建议按工站查看。');
   $('compareHelp').textContent=notes.join(' ')||'比率变化按百分点计算。复测率降低标为绿色。';
-  for(const [metric,title] of [['total','纳入组数'],['fpy','首测通过率'],['finalYield','末测通过率'],['retestRate','复测率']]) {
-    const tr=make('tr'),count=metric==='total';
-    const d=count?after.total-before.total:delta[metric]==null?null:Number(delta[metric].toFixed(2));
-    const shown=d==null?'—':(d>0?'+':'')+(count?d:d.toFixed(2)+' pp');
-    const cls=count||d==null||!d?'':(metric==='retestRate'?-d:d)>0?'gain':'loss';
-    const format=n=>count?n:pct(n);
-    tr.append(make('td',title),make('td',format(before[metric])),make('td',format(after[metric])),make('td',shown,cls));
+  const addRow=([name,a,b,change],direction=0)=>{
+    const tr=make('tr');
+    tr.append(make('td',name),make('td',a),make('td',b),
+      make('td',change,!direction?'':direction>0?'gain':'loss'));
     $('diff').append(tr);
-  }
-  const aExtra=YieldTrail.extraAttempts(before), bExtra=YieldTrail.extraAttempts(after);
-  const extra=make('tr');
-  extra.append(make('td','额外测试次数'),make('td',aExtra),make('td',bExtra),
-    make('td',(bExtra>aExtra?'+':'')+(bExtra-aExtra)));
-  $('diff').append(extra);
+  };
+  const countRow=(name,a,b)=>addRow([name,a,b,(b>a?'+':'')+(b-a)]);
+  countRow('纳入组数',before.total,after.total);
+  for(const {cells,direction} of Reports.comparisonRates(comparison)) addRow(cells,direction);
+  countRow('额外测试次数',YieldTrail.extraAttempts(before),YieldTrail.extraAttempts(after));
 }
 function bar(el,name,n,total,color) {
   const box=make('div'), label=make('label'), track=make('div',null,'bar '+color);
@@ -186,7 +182,7 @@ function render(keepView=false) {
     ['复测率',pct(s.retestRate),s.retested+' / '+total+' 出现复测']
   ];
   $('cards').replaceChildren(...cards.map(([name,value,hint])=>{
-    const c=make('article'); c.append(make('small',name),make('strong',value),make('small',hint)); return c;
+    const c=make('article'); c.append(make('small',name),make('strong',value),make('small',!total && value==='—'?'没有有效组':hint)); return c;
   }));
   $('flow').replaceChildren(); $('pareto').replaceChildren();
   const delta=s.recovered-s.regressed;
@@ -422,7 +418,7 @@ $('week').onclick=()=>{
 };
 function reportModel(){
   const opts=trendOptions();
-  if(!report || !scope.length || !opts) return null;
+  if(!report || !opts || (!scope.length && !comparison?.before.total)) return null;
   return Reports.build(scope,{...opts,comparison,single:Boolean(selectedStation()),
     synthetic:report.synthetic,syntheticBase:comparison&&baseline.synthetic,
     warnings:report.warnings.length,baseWarnings:comparison?baseline.warnings:0,

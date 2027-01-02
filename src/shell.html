@@ -25,7 +25,7 @@ input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;vertical-al
 #mapgrid select{display:block;width:100%;margin-top:5px;padding:9px}
 #mappingNote{color:#81511a}.status{padding:5px 10px;background:#dcf2ea;color:#116852;border-radius:6px;font-size:12px}
 #compare{border-left:4px solid #008573}#diff td{min-width:75px}#diff td:first-child{font:inherit;font-weight:600}
-#diff td:last-child{font-weight:700}.gain{color:#087563}.loss{color:#b34121}
+#diff td:last-child{font-weight:700}#diff td:nth-child(2),#diff td:nth-child(3){font-variant-numeric:tabular-nums;text-wrap:balance}.gain{color:#087563}.loss{color:#b34121}
 #compareText,#compareHelp{margin-top:6px}#compareHelp{font-size:13px}#unsafe{color:#9c3a22;font-size:13px}
 #clear{background:transparent;border-color:#65808a;color:white;font-size:12px;padding:6px 11px}
 #clear:hover{background:#244956}header small{margin-left:auto}.cards article{position:relative;overflow:hidden}
@@ -84,7 +84,7 @@ input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;vertical-al
 </style>
 </head>
 <body>
-<header><nav><b class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#77ead1"/><path d="M6 21h5l4-11 4 13 3-9h4" stroke="#102e38" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>YieldTrail</b><small>离线 · v1.0.0-rc.2</small><button id="clear">清空数据</button></nav></header>
+<header><nav><b class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#77ead1"/><path d="M6 21h5l4-11 4 13 3-9h4" stroke="#102e38" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>YieldTrail</b><small>离线 · v1.0.0-rc.3</small><button id="clear">清空数据</button></nav></header>
 <main>
 <div class="row top"><div><div id="tag">YIELD ANALYSIS</div><h1>测试良率与复测分析</h1><p>从「夜班对比」开始，点 23 / 191 查看虚构的首测失败轨迹。</p></div>
 <div class="row compact"><button id="night">夜班对比</button><button id="week">七日示例</button><button id="demo">恢复示例</button><button id="upload" class="primary">导入 CSV / TSV</button><input id="file" hidden type="file" accept=".csv,.tsv,.txt"></div></div>
